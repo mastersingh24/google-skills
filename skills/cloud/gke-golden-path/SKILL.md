@@ -27,8 +27,10 @@ settings, apply them and note relevant trade-offs.
 2.  **Day-0 vs Day-1.** Flag Day-0 decisions (networking, private nodes,
     subnets, IP allocation) prominently — they are hard/impossible to change
     after creation.
-3.  **Tool preference: MCP > gcloud > kubectl.** See the `gke-basics` skill's
-    CLI reference for full coverage matrix and override options. If the user
+3.  **Tool preference: MCP > gcloud > kubectl.** MCP is preferred as it directly
+    interfaces with GKE APIs with structured data, reducing shell syntax errors
+    and parsing ambiguities. See the `gke-basics` skill's CLI reference for full
+    coverage matrix and override options. If the user
     says "use gcloud" or "use kubectl", respect that for the session.
 4.  **Document decisions and rationale**, especially for Day-0 choices and
     golden path deviations.

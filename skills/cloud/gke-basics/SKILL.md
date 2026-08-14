@@ -28,8 +28,13 @@ a Standard-only capability is required.
     *   A growing subset of node/kubelet tuning via ComputeClasses
         (see `gke-compute-classes`).
 *   **Standard is still required when:** workloads need privileged DaemonSets
-    with arbitrary `hostPath` mounts to the host OS, custom node images or
-    node OS customization Autopilot forbids, or other admin-level node access.
+    with arbitrary `hostPath` mounts to the host OS, custom node OS kernel
+    parameters (`sysctl`), custom node images or node OS customization
+    Autopilot forbids, or other admin-level node access.
+*   When recommending Standard over Autopilot, explicitly cite **all** matching
+    restrictions, not just the first one that applies.
+*   For advanced cluster architecture or complex node pool planning, see
+    `gke-cluster-creation`.
 
 ## Quick Start
 
@@ -67,9 +72,16 @@ credentials.
     `--enable-private-endpoint` disables the public control plane endpoint —
     ensure DNS-based access (`--enable-dns-access`, then
     `get-credentials --dns-endpoint`) or in-VPC access first, or you lock
-    yourself out. Restrict access with `--enable-master-authorized-networks`
-    `--master-authorized-networks=CIDR_BLOCK`. Network, subnet, and IP-range
-    choices are Day-0 immutable (see `gke-networking`).
+    yourself out. Network, subnet, and IP-range choices are Day-0 immutable
+    (see `gke-networking`).
+
+    ```bash
+    gcloud container clusters create-auto CLUSTER_NAME --region=REGION \
+      --enable-private-nodes \
+      --enable-private-endpoint \
+      --enable-master-authorized-networks \
+      --master-authorized-networks=CIDR_BLOCK
+    ```
 
 ## GKE Skill Routing Table
 
@@ -77,29 +89,36 @@ Load the single, most specific GKE sub-skill below matching your workload
 requirements. **Do not load multiple GKE skills unless explicitly required**
 (exception: `gke-productionize` orchestrates several domain skills by design).
 
-| Scenario             | Trigger Keywords                                | Target Skill             |
-| -------------------- | ----------------------------------------------- | ------------------------ |
-| Golden Path Defaults | production defaults, golden path                | `gke-golden-path`        |
-| Cluster Creation     | create cluster, provision GKE                   | `gke-cluster-creation`   |
-| Core Networking      | private cluster, VPC, IP planning, Dataplane V2 | `gke-networking`         |
-| Ingress & LB         | Gateway API, Ingress, Cloud Armor, PSC          | `gke-service-networking` |
-| Platform Security    | RBAC hardening, Binary Authorization, Shielded  | `gke-platform-security`  |
-| Workload Security    | Workload Identity, NetworkPolicy, PSS, secrets  | `gke-workload-security`  |
-| Workload Autoscaling | HPA, VPA, rightsizing                           | `gke-workload-scaling`   |
-| Node Autoscaling     | Cluster Autoscaler, NAP, scale-up failures      | `gke-cluster-autoscaler` |
-| Compute Classes      | ComputeClass, Spot fallback, GPU/TPU nodes      | `gke-compute-classes`    |
-| Cost Analysis        | BigQuery billing exports, budgets, cost queries | `gke-cost-analysis`      |
-| Cost Optimization    | Spot VMs, rightsizing, CUDs, quotas             | `gke-cost-optimization`  |
-| AI/ML Inference      | LLM, GPU/TPU inference, serving, vLLM           | `gke-inference`          |
-| Cluster Upgrades     | upgrade, maintenance window, release channel    | `gke-upgrades`           |
-| Observability        | monitoring, logging, Prometheus, dashboards     | `gke-observability`      |
-| Multi-tenancy        | namespace isolation, resource quota, LimitRange | `gke-multitenancy`       |
-| Batch & HPC          | batch, HPC, Kueue, JobSet, parallel jobs        | `gke-batch-hpc`          |
-| App Onboarding       | containerize, Dockerfile, deploy app, onboard   | `gke-app-onboarding`     |
-| Backup & DR          | backup plan, restore, disaster recovery, CMEK   | `gke-backup-dr`          |
-| Storage & PVC        | SSD, PV, PVC, StorageClass, GCS FUSE, Hyperdisk | `gke-storage`            |
-| Reliability          | PDB, health probe, liveness, readiness          | `gke-reliability`        |
-| Productionization    | production readiness, productionize, audit      | `gke-productionize`      |
+| Scenario             | Trigger Keywords                                        | Target Skill                                       |
+| -------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| Golden Path Defaults | production defaults, golden path                        | `gke-golden-path`                                  |
+| Cluster Creation     | create cluster, provision GKE                           | `gke-cluster-creation`                             |
+| Core Networking      | private cluster, VPC, IP planning, Dataplane V2         | `gke-networking`                                   |
+| Ingress & LB         | Gateway API, Ingress, Cloud Armor, PSC                  | `gke-service-networking`                           |
+| Platform Security    | RBAC hardening, Binary Authorization, Shielded          | `gke-platform-security`                            |
+| Workload Security    | Workload Identity, NetworkPolicy, PSS, secrets          | `gke-workload-security`                            |
+| Workload Autoscaling | HPA, VPA, rightsizing                                   | `gke-workload-scaling`                             |
+| Node Autoscaling     | Cluster Autoscaler, NAP, scale-up failures              | `gke-cluster-autoscaler`                           |
+| Compute Classes      | ComputeClass, Spot fallback, GPU/TPU nodes              | `gke-compute-classes`                              |
+| Cost Analysis        | BigQuery billing exports, budgets, cost queries         | `gke-cost-analysis`                                |
+| Cost Optimization    | Spot VMs, rightsizing, CUDs, quotas                     | `gke-cost-optimization`                            |
+| AI/ML Inference      | LLM, GPU/TPU inference, serving, vLLM                   | `gke-inference`                                    |
+| Cluster Upgrades     | upgrade, maintenance window, release channel            | `gke-upgrades`                                     |
+| Observability        | monitoring, logging, Prometheus, dashboards             | `gke-observability`                                |
+| Multi-tenancy        | namespace isolation, resource quota, LimitRange         | `gke-multitenancy`                                 |
+| Batch & HPC          | batch, HPC, Kueue, JobSet, parallel jobs                | `gke-batch-hpc`                                    |
+| App Onboarding       | containerize, Dockerfile, deploy app, onboard           | `gke-app-onboarding`                               |
+| Manifest Generation  | generate YAML, manifest, security context, probes       | `gke-manifest-generation`                          |
+| Backup & DR          | backup plan, restore, disaster recovery, CMEK           | `gke-backup-dr`                                    |
+| Storage & PVC        | SSD, PV, PVC, StorageClass, GCS FUSE, Hyperdisk         | `gke-storage`                                      |
+| Reliability          | PDB, health probe, liveness, readiness                  | `gke-reliability`                                  |
+| Productionization    | production readiness, productionize, audit              | `gke-productionize`                                |
+| Workload Failures    | CrashLoopBackOff, OOMKilled, ImagePullBackOff, Pending  | `gke-workload-troubleshooting`                     |
+| GPU/TPU Disruption   | host maintenance, node interruption, preemption         | `gke-ai-troubleshooting-handle-disruption-gpu-tpu` |
+| JobSet Interruption  | JobSet restart loop, training interruption              | `gke-ai-troubleshooting-jobset-interruption`       |
+| TPU v6e Crashes      | vbar_control_agent, TPU OOM, device init failure        | `gke-ai-troubleshooting-tpu-vbar-oom`              |
+| TPU Metrics          | TensorCore duty cycle, TPU memory, MTTR/MTBI            | `gke-tpu-metrics-monitoring`                       |
+| TPU Dynamic Slices   | TPU Slice CR, slice provisioning, stuck finalizer       | `gke-tpu-dynamic-slices-monitoring`                |
 
 ## References
 
