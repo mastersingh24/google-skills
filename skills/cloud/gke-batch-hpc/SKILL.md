@@ -45,6 +45,10 @@ The golden path enables JobSet monitoring (`JOBSET` in monitoringConfig).
 Template: `assets/jobset.yaml` — JobSet with a `replicatedJobs` group of
 worker Jobs.
 
+For diagnosing JobSet restart loops, Spot preemptions, or node/host failures
+that interrupt a running training job, see
+`gke-ai-troubleshooting-jobset-interruption`.
+
 ### Kueue (Job Queuing)
 
 Kueue manages job scheduling and resource allocation for batch workloads:

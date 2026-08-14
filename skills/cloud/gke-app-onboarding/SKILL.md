@@ -106,6 +106,11 @@ example. A production-hardened pod spec must include ALL of:
 `automountServiceAccountToken: false` (unless the pod needs the token — then
 say why), resource requests, digest-pinned image, and a ClusterIP Service.
 
+That checklist is the baseline for any pod spec produced here. For manifest
+work beyond it — Gateway API routes, GCS FUSE and secret volume mounting,
+`subPath` overlays, Spot VM targeting, or AI/inference serving specs — see
+`gke-manifest-generation`.
+
 ### 5. Deploy
 
 ```
