@@ -4,10 +4,10 @@ description: >-
   Plans, configures, and hardens platform-level Google Kubernetes Engine (GKE)
   cluster security. Covers cluster add-ons (Secret Manager enablement), RBAC
   hardening (disabling insecure bindings, audit tools), Binary Authorization,
-  enabling Shielded Nodes, GKE Sandbox cluster enablement, GKE IAM roles, and
+  enabling Shielded Nodes, GKE Sandbox node pool enablement, GKE IAM roles, and
   cross-service authentication IAM patterns. Use when securing cluster control
-  planes, hardening GKE RBAC, enabling Shielded Nodes, enabling GKE Sandbox runtime,
-  enabling cluster-wide security add-ons, or managing GKE IAM roles. Don't use
+  planes, hardening GKE RBAC, enabling Shielded Nodes, enabling GKE Sandbox node
+  pools, enabling cluster-wide security add-ons, or managing GKE IAM roles. Don't use
   for workload-level security (Workload Identity, SecretProviderClass, PSS, NetPol,
   gVisor pod runtimeClassName; use gke-workload-security instead).
 metadata:
@@ -22,8 +22,8 @@ controls (such as Workload Identity Service Account bindings,
 SecretProviderClass volume mounts, Network Policies, and Pod Security
 Standards), refer to the `gke-workload-security` skill.
 
-> **MCP Tools:** `gke:get_cluster`, `k8s:check_k8s_auth`,
-> `k8s:get_k8s_resource`, `k8s:apply_k8s_manifest`, `gke:update_cluster`
+> **MCP Tools:** `get_cluster`, `check_k8s_auth`,
+> `get_k8s_resource`, `apply_k8s_manifest`, `update_cluster`
 
 ## Golden Path Security Defaults
 
@@ -53,6 +53,7 @@ gcloud container clusters describe <CLUSTER_NAME> --region <REGION> \
 # Enable if not already (Day-1 change)
 gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
   --enable-secret-manager \
+  --enable-secret-manager-rotation \
   --secret-manager-rotation-interval=120s \
   --quiet
 ```
@@ -78,15 +79,15 @@ gcloud container clusters describe <CLUSTER_NAME> --region <REGION> \
 -   Use namespace-scoped Roles over cluster-wide ClusterRoles.
 -   Bind to specific Groups or ServiceAccounts, never to `system:authenticated`
     or `system:unauthenticated`.
--   Audit permissions via MCP: `k8s:check_k8s_auth(parent="...", verb="list",
+-   Audit permissions via MCP: `check_k8s_auth(parent="...", verb="list",
     resourceType="pods", namespace="...")` (or `kubectl auth can-i --list
     --as=<user>`).
--   Review bindings via MCP: `k8s:get_k8s_resource(parent="...",
+-   Review bindings via MCP: `get_k8s_resource(parent="...",
     resourceType="clusterrolebinding")` (or `kubectl get
     clusterrolebindings,rolebindings --all-namespaces`).
 
 > See the `gke-multitenancy` skill for enterprise RBAC planning and
-> https://docs.cloud.google.com/kubernetes-engine/docs/best-practices/rbac.md.txt
+> https://cloud.google.com/kubernetes-engine/docs/best-practices/rbac
 
 ## Binary Authorization
 
@@ -102,8 +103,8 @@ gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
 
 ## Shielded Nodes & GKE Sandbox Enablement
 
-Enabling verifiable node boot integrity and kernel isolation features at the
-cluster level:
+Enabling verifiable node boot integrity (cluster level) and kernel isolation
+(node pool level):
 
 ```bash
 # Enable Shielded Nodes on an existing cluster
@@ -111,11 +112,16 @@ gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
   --enable-shielded-nodes \
   --quiet
 
-# Enable GKE Sandbox (gVisor) runtime on an existing cluster
-gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
-  --enable-gke-sandbox \
+# Create a GKE Sandbox (gVisor) node pool (Sandbox is per node pool,
+# not a cluster-wide flag)
+gcloud container node-pools create <POOL_NAME> \
+  --cluster <CLUSTER_NAME> --region <REGION> \
+  --sandbox type=gvisor \
   --quiet
 ```
+
+> **Warning:** Enabling Shielded Nodes on an existing cluster **recreates all
+> node pools**, which is disruptive to running workloads.
 
 > **Note:** To run workloads inside the gVisor sandbox, specify
 > `runtimeClassName: gvisor` in your Pod specs as detailed in the
@@ -125,25 +131,13 @@ gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
 
 The five most common predefined IAM roles for GKE platform and cluster access:
 
-| Role                            | Purpose             | When to Use          |
-| ------------------------------- | ------------------- | -------------------- |
-| `roles/container.admin`         | Full control over   | Platform team admins |
-:                                 : clusters and        : managing cluster     :
-:                                 : Kubernetes          : lifecycle            :
-:                                 : resources           :                      :
-| `roles/container.clusterAdmin`  | Manage clusters but | Cluster operators    |
-:                                 : not project-level   : who create/delete    :
-:                                 : IAM                 : clusters             :
-| `roles/container.developer`     | Deploy workloads    | Application          |
-:                                 : (pods, services,    : developers deploying :
-:                                 : deployments)        : to existing clusters :
-| `roles/container.viewer`        | Read-only access to | Monitoring,          |
-:                                 : clusters and        : auditing, or         :
-:                                 : Kubernetes          : read-only dashboards :
-:                                 : resources           :                      :
-| `roles/container.clusterViewer` | List and get        | CI/CD pipelines that |
-:                                 : cluster details     : need cluster         :
-:                                 : only                : metadata             :
+| Role                            | Purpose                                              | When to Use                                       |
+| ------------------------------- | ---------------------------------------------------- | ------------------------------------------------- |
+| `roles/container.admin`         | Full control over clusters and Kubernetes resources  | Platform team admins managing cluster lifecycle   |
+| `roles/container.clusterAdmin`  | Manage clusters but not project-level IAM            | Cluster operators who create/delete clusters      |
+| `roles/container.developer`     | Deploy workloads (pods, services, deployments)       | Application developers deploying to existing clusters |
+| `roles/container.viewer`        | Read-only access to clusters and Kubernetes resources | Monitoring, auditing, or read-only dashboards    |
+| `roles/container.clusterViewer` | List and get cluster details only                    | CI/CD pipelines that need cluster metadata        |
 
 > **Principle of least privilege**: Start with `roles/container.viewer` or
 > `roles/container.developer` and escalate only as needed. Avoid granting
@@ -157,8 +151,11 @@ The five most common predefined IAM roles for GKE platform and cluster access:
     your behalf. Do not remove or modify its permissions.
 -   **Node Service Account**: By default, nodes use the Compute Engine default
     service account. For production platforms, create a dedicated Google Service
-    Account with minimal required permissions (`roles/monitoring.metricWriter`,
-    `roles/logging.logWriter`) and assign it at node pool creation time.
+    Account, grant it `roles/container.defaultNodeServiceAccount` (the current
+    recommended role for node SAs), and assign it at node pool creation time.
+    Note: granting only `roles/monitoring.metricWriter` and
+    `roles/logging.logWriter` breaks private image pulls — pulling from
+    Artifact Registry also requires `roles/artifactregistry.reader`.
 -   **Workload Identity**: For binding Google Service Accounts to Kubernetes
     Service Accounts (`roles/iam.workloadIdentityUser`), refer to the
     `gke-workload-security` skill.
@@ -187,6 +184,7 @@ gcloud projects add-iam-policy-binding <PROJECT_ID> \
   --member "serviceAccount:<GSA_NAME>@<PROJECT_ID>.iam.gserviceaccount.com" \
   --role "roles/pubsub.subscriber" \
   --quiet
+```
 
 ## Resources
 
@@ -196,4 +194,3 @@ gcloud projects add-iam-policy-binding <PROJECT_ID> \
 - [Binary Authorization on GKE](https://cloud.google.com/binary-authorization/docs/getting-started-gke)
 - [Shielded GKE Nodes](https://cloud.google.com/kubernetes-engine/docs/how-to/shielded-gke-nodes)
 - [GKE Sandbox (gVisor)](https://cloud.google.com/kubernetes-engine/docs/concepts/sandbox)
-```

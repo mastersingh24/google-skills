@@ -11,13 +11,8 @@ focus on workloads rather than infrastructure.
 
 | Mode          | Who Manages Nodes            | Best For                      |
 | ------------- | ---------------------------- | ----------------------------- |
-| **Autopilot** | Google — fully managed       | Most workloads. No node-level |
-: (recommended) : nodes, scaling, and security : ops. Pay per pod resource     :
-:               :                              : request.                      :
-| **Standard**  | You — full control over node | Workloads requiring kernel    |
-:               : pools, OS, machine types     : customization, specific node  :
-:               :                              : OS, or DaemonSets not         :
-:               :                              : supported by Autopilot        :
+| **Autopilot** (recommended) | Google — fully managed nodes, scaling, and security | Most workloads. No node-level ops. Pay per pod resource request. |
+| **Standard**  | You — full control over node pools, OS, machine types | Workloads requiring kernel customization, specific node OS, or DaemonSets not supported by Autopilot |
 
 **Default: Autopilot.** Use Standard only when Autopilot has a documented
 limitation for your workload.

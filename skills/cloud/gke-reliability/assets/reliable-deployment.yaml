@@ -1,0 +1,73 @@
+---
+# Reference Deployment combining the reliability building blocks from SKILL.md:
+# liveness/readiness/startup probes with explicit timeouts, graceful shutdown
+# (preStop + terminationGracePeriodSeconds), and zone/node topology spread.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app # Replace with your app name
+  namespace: default # Replace with your namespace
+spec:
+  replicas: 2 # See the replica-minimums table in SKILL.md
+  selector:
+    matchLabels:
+      app: my-app # Replace with your app label
+  template:
+    metadata:
+      labels:
+        app: my-app # Replace with your app label
+    spec:
+      terminationGracePeriodSeconds: 30 # Default; increase for long-running requests
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule # Hard requirement: balance across zones
+          labelSelector:
+            matchLabels:
+              app: my-app # Replace with your app label
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway # Best-effort: prefer node spread
+          labelSelector:
+            matchLabels:
+              app: my-app # Replace with your app label
+      containers:
+        - name: app
+          image: <image> # Replace with your container image
+          ports:
+            - containerPort: 8080 # Replace with your app port
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"] # Allow LB to deregister
+          livenessProbe:
+            httpGet:
+              path: /healthz # Replace with your health endpoint
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 2 # Never rely on the 1s default
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz # Replace with your readiness endpoint
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          startupProbe: # For slow-starting apps; remove if startup is fast
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 30 # 30 * 5s = 150s max startup time

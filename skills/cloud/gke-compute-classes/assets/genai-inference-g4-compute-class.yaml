@@ -38,6 +38,8 @@ spec:
   # 3. DWS FlexStart — accept ~3min queue if On-Demand is exhausted
   - flexStart:
       enabled: true
+    # How long GKE keeps trying this priority before falling back to the next.
+    # Requires GKE 1.33.1-gke.1788000+; only valid on flex-start priorities.
     capacityCheckWaitTimeSeconds: 1800
     gpu:
       count: 1

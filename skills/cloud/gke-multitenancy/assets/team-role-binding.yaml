@@ -1,0 +1,26 @@
+---
+# Namespace-scoped developer Role + RoleBinding for a tenant team.
+# Replace team-a / team-a@example.com with your namespace and Google Group.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: team-a-developer # Replace with <team>-developer
+  namespace: team-a # Replace with your team namespace
+rules:
+  - apiGroups: ["", "apps", "batch"]
+    resources: ["pods", "deployments", "services", "configmaps", "jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-a-developers # Replace with <team>-developers
+  namespace: team-a # Replace with your team namespace
+subjects:
+  - kind: Group
+    name: "team-a@example.com" # Replace with your Google Group (must be nested under gke-security-groups@<DOMAIN>)
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: team-a-developer # Must match the Role name above
+  apiGroup: rbac.authorization.k8s.io

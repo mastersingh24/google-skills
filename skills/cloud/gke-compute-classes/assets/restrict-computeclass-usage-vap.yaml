@@ -35,22 +35,25 @@ spec:
       resources: ["jobs", "cronjobs"]
   variables:
   - name: podSpec
-    # Pods carry spec; controllers carry spec.template.spec (CronJob nests one level deeper).
+    # Pods carry spec; controllers carry spec.template.spec; CronJobs nest one
+    # level deeper (spec.jobTemplate.spec.template.spec) — check jobTemplate FIRST,
+    # since a CronJob spec has no `template` and would otherwise fall through to
+    # the bare-Pod branch and bypass the policy.
     expression: >-
-      has(object.spec.template) ?
-        (has(object.spec.template.spec) ? object.spec.template.spec :
-          object.spec.jobTemplate.spec.template.spec) :
-        object.spec
+      has(object.spec.jobTemplate) ?
+        object.spec.jobTemplate.spec.template.spec :
+        (has(object.spec.template) ? object.spec.template.spec : object.spec)
   - name: hasForbiddenNodeSelectorOrAffinity
     expression: >-
       (has(variables.podSpec.nodeSelector) &&
+       'cloud.google.com/compute-class' in variables.podSpec.nodeSelector &&
        variables.podSpec.nodeSelector['cloud.google.com/compute-class'] == '<COMPUTECLASS_NAME>') ||
       (has(variables.podSpec.affinity) && has(variables.podSpec.affinity.nodeAffinity) &&
        has(variables.podSpec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution) &&
        variables.podSpec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms.exists(term,
          has(term.matchExpressions) && term.matchExpressions.exists(exp,
            exp.key == 'cloud.google.com/compute-class' && exp.operator == 'In' &&
-           exp.values.exists(v, v == '<COMPUTECLASS_NAME>'))))
+           has(exp.values) && exp.values.exists(v, v == '<COMPUTECLASS_NAME>'))))
   - name: hasForbiddenComputeClassToleration
     expression: >-
       has(variables.podSpec.tolerations) && variables.podSpec.tolerations.exists(t,

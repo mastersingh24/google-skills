@@ -4,13 +4,8 @@
 
 | Method          | Description                      | Pinning via `nodepools` |
 | --------------- | -------------------------------- | ----------------------- |
-| **node pool     | Autoscaler creates/deletes pools | ❌ (Ephemeral names)     |
-: auto-creation** : dynamically at the ComputeClass  :                         :
-:                 : level. **Does NOT require        :                         :
-:                 : cluster-level Node Auto          :                         :
-:                 : Provisioning.**                  :                         :
-| **Manual**      | Pre-provisioned by admin. Faster | ✅ (Stable names)        |
-:                 : scheduling.                      :                         :
+| **node pool auto-creation** | Autoscaler creates/deletes pools dynamically at the ComputeClass level. **Does NOT require cluster-level Node Auto Provisioning.** | ❌ (Ephemeral names) |
+| **Manual**      | Pre-provisioned by admin. Faster scheduling. | ✅ (Stable names) |
 
 1.  Node pool is a GKE API resource, not a Kubernetes CRD.
 2.  On regional clusters, auto-created node pools are regional by default

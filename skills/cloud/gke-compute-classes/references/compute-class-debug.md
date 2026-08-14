@@ -31,14 +31,10 @@ Check **Autoscaler Visibility logs**
 
 | `messageId`                         | Meaning           | Fix                |
 | ----------------------------------- | ----------------- | ------------------ |
-| `scale.up.error.out.of.resources`   | GCE stockout      | Add zone/family    |
-:                                     :                   : fallbacks.         :
-| `scale.up.error.quota.exceeded`     | Project quota cap | Raise quota in     |
-:                                     :                   : target region.     :
-| `scale.up.error.ip.space.exhausted` | Subnet full       | Expand subnet      |
-:                                     :                   : ranges.            :
-| `scale.up.no.scale.up`              | No priority       | Check Pod requests |
-:                                     : matched           : vs shapes.         :
+| `scale.up.error.out.of.resources`   | GCE stockout      | Add zone/family fallbacks. |
+| `scale.up.error.quota.exceeded`     | Project quota cap | Raise quota in target region. |
+| `scale.up.error.ip.space.exhausted` | Subnet full       | Expand subnet ranges. |
+| `scale.up.no.scale.up`              | No priority matched | Check Pod requests vs shapes. |
 
 ## Symptom 3: Trapped in Pending (GPU Tolerations Missing)
 

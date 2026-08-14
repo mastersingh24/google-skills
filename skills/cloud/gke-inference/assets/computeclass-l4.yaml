@@ -1,0 +1,13 @@
+---
+apiVersion: cloud.google.com/v1
+kind: ComputeClass
+metadata:
+  name: l4-inference # Replace with your ComputeClass name
+spec:
+  priorities:
+    - machineFamily: g2
+      gpu:
+        type: nvidia-l4 # Replace with your GPU type
+        count: 1 # Replace with GPUs per node
+      minCores: 4
+      minMemoryGb: 16

@@ -22,17 +22,19 @@ clusters and workloads.
 
 | Setting          | Golden Path Value     | Notes                            |
 | ---------------- | --------------------- | -------------------------------- |
-| Cluster type     | Regional (4 zones:    | Control plane replicated across  |
-:                  : us-central1-a/b/c/f)  : zones                            :
-| Upgrade strategy | SURGE (`maxSurge: 1`) | Rolling upgrades with extra      |
-:                  :                       : capacity                         :
-| Auto-repair      | `true`                | Unhealthy nodes replaced         |
-:                  :                       : automatically                    :
-| Auto-upgrade     | `true`                | Nodes follow control plane       |
-:                  :                       : version                          :
+| Cluster type     | Regional              | Control plane replicated across zones; regional node pools default to 3 zones unless `--node-locations` overrides |
+| Upgrade strategy | SURGE (`maxSurge: 1`) | Rolling upgrades with extra capacity |
+| Auto-repair      | `true`                | Unhealthy nodes replaced automatically |
+| Auto-upgrade     | `true`                | Nodes follow control plane version |
 | Release channel  | REGULAR               | Balanced freshness and stability |
-| Stateful HA      | Enabled               | Leader election for stateful     |
-:                  :                       : workloads                        :
+| Stateful HA      | Enabled               | `StatefulHA` addon; see below    |
+
+**Stateful HA**: The Stateful HA Operator (the `StatefulHA` cluster addon,
+`statefulHaConfig` in the cluster's `addonsConfig`) speeds up failover for
+single-replica stateful workloads. You opt workloads in with a
+`HighAvailabilityApplication` resource — use the template in
+`assets/ha-application.yaml`. The resource's `metadata.name` **must match the
+protected application's name**.
 
 ## Workflows
 
@@ -68,19 +70,12 @@ get_k8s_resource(parent="...", resourceType="poddisruptionbudget")
 kubectl get pdb --all-namespaces
 ```
 
-**Create PDB:**
+**Create PDB:** Use the template in `assets/pdb.yaml` (set the namespace, the
+`app` label selector, and either `minAvailable` or `maxUnavailable` — never
+both):
 
-```yaml
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: my-app-pdb
-  namespace: default
-spec:
-  minAvailable: 2       # Or use maxUnavailable: 1
-  selector:
-    matchLabels:
-      app: my-app
+```bash
+kubectl apply -f assets/pdb.yaml
 ```
 
 > Every production Deployment with 2+ replicas should have a PDB.
@@ -100,94 +95,58 @@ describe_k8s_resource(parent="...", resourceType="deployment", name="<APP>", nam
 kubectl get deployment <APP> -n <NS> -o yaml | grep -E "livenessProbe|readinessProbe|startupProbe"
 ```
 
-**Recommended probe configuration:**
-
-```yaml
-spec:
-  containers:
-  - name: app
-    livenessProbe:
-      httpGet:
-        path: /healthz
-        port: 8080
-      initialDelaySeconds: 15
-      periodSeconds: 10
-      timeoutSeconds: 2
-      failureThreshold: 3
-    readinessProbe:
-      httpGet:
-        path: /readyz
-        port: 8080
-      initialDelaySeconds: 5
-      periodSeconds: 5
-      timeoutSeconds: 2
-      failureThreshold: 3
-    startupProbe:             # For slow-starting apps
-      httpGet:
-        path: /healthz
-        port: 8080
-      initialDelaySeconds: 10
-      periodSeconds: 5
-      timeoutSeconds: 2
-      failureThreshold: 30    # 30 * 5s = 150s max startup time
-```
+**Recommended probe configuration:** See the reference Deployment in
+`assets/reliable-deployment.yaml`, which sets all three probe types with
+explicit `initialDelaySeconds`, `periodSeconds`, `timeoutSeconds`, and
+`failureThreshold` values.
 
 -   **Readiness**: Determines when a pod can accept traffic
 -   **Liveness**: Determines when to restart a container
 -   **Startup**: Disables liveness/readiness until the app is ready (prevents
-    premature restarts)
+    premature restarts). Size it as `failureThreshold * periodSeconds` = max
+    allowed startup time (the template allows 30 * 5s = 150s)
 
 ### 4. Graceful Shutdown
 
-Ensure applications handle `SIGTERM` and drain in-flight requests:
-
-```yaml
-spec:
-  terminationGracePeriodSeconds: 30    # Default; increase for long-running requests
-  containers:
-  - name: app
-    lifecycle:
-      preStop:
-        exec:
-          command: ["/bin/sh", "-c", "sleep 5"]  # Allow LB to deregister
-```
+Ensure applications handle `SIGTERM` and drain in-flight requests. See the
+`terminationGracePeriodSeconds` and `preStop` sleep hook (which allows the
+load balancer to deregister the pod) in `assets/reliable-deployment.yaml`.
 
 ### 5. Topology Spread Constraints
 
-Distribute pods across zones and nodes to survive failures:
+Distribute pods across zones and nodes to survive failures. See the
+`topologySpreadConstraints` block in `assets/reliable-deployment.yaml`:
 
-```yaml
-spec:
-  topologySpreadConstraints:
-  - maxSkew: 1
-    topologyKey: topology.kubernetes.io/zone
-    whenUnsatisfiable: DoNotSchedule
-    labelSelector:
-      matchLabels:
-        app: my-app
-  - maxSkew: 1
-    topologyKey: kubernetes.io/hostname
-    whenUnsatisfiable: ScheduleAnyway
-    labelSelector:
-      matchLabels:
-        app: my-app
-```
-
--   **Zone spread** (`DoNotSchedule`): Hard requirement -- pods must be balanced
-    across zones
--   **Node spread** (`ScheduleAnyway`): Best-effort -- prefer distribution but
-    don't block scheduling
+-   **Zone spread** (`topology.kubernetes.io/zone`, `DoNotSchedule`): Hard
+    requirement -- pods must be balanced across zones
+-   **Node spread** (`kubernetes.io/hostname`, `ScheduleAnyway`): Best-effort
+    -- prefer distribution but don't block scheduling
 
 ### 6. Replicas
 
-| Workload Type        | Minimum Replicas     | Reason                         |
-| -------------------- | -------------------- | ------------------------------ |
-| Stateless web/API    | 2                    | Survive single pod/node        |
-:                      :                      : failure                        :
-| Critical services    | 3                    | Survive zone failure with zone |
-:                      :                      : spread                         :
-| Stateful (databases) | 3 (with replication) | Application-level quorum       |
-| Batch/jobs           | 1                    | Ephemeral by nature            |
+| Workload Type        | Minimum Replicas     | Reason                                |
+| -------------------- | -------------------- | ------------------------------------- |
+| Stateless web/API    | 2                    | Survive single pod/node failure       |
+| Critical services    | 3                    | Survive zone failure with zone spread |
+| Stateful (databases) | 3 (with replication) | Application-level quorum              |
+| Batch/jobs           | 1                    | Ephemeral by nature                   |
+
+## GKE-Specific Reliability Gotchas
+
+1.  **PDBs can stall node upgrades**: A PDB with `maxUnavailable: 0` (or
+    `minAvailable` equal to the replica count) never permits an eviction. GKE
+    respects PDBs during node drains for up to about **1 hour**, then proceeds
+    with the upgrade anyway — so an overly strict PDB doesn't block the
+    upgrade, it just makes it slow and then gets overridden. Leave room for at
+    least one disruption.
+2.  **`safe-to-evict` blocks autoscaler consolidation**: The pod annotation
+    `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"` prevents the
+    cluster autoscaler from removing the pod's node, blocking scale-down and
+    bin-packing. Use it sparingly and only for genuinely non-evictable pods.
+3.  **Probe `timeoutSeconds` defaults to 1 second**: Under load a healthy app
+    can easily exceed 1s, causing spurious restarts (liveness) or traffic
+    removal (readiness). Always set `timeoutSeconds` explicitly (see the probe
+    configuration above and best practice 3 below).
 
 ## Best Practices & Production Guidelines
 

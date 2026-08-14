@@ -4,22 +4,13 @@
 
 | Karpenter             | GKE ComputeClass            | Note                   |
 | --------------------- | --------------------------- | ---------------------- |
-| `NodePool`            | `ComputeClass`              | Collapse multiple      |
-:                       :                             : NodePools into         :
-:                       :                             : `priorities[]`.        :
-| `spec.weight`         | **Order in `priorities[]`** | Top wins. Strictly     |
-:                       :                             : ordered traversal.     :
-| `instance-family In   | `machineFamily: n4`         | GCP equivalents: `m6i` |
-: [m6i]`                :                             : -> `n4`, `c6i` ->      :
-:                       :                             : `c4`.                  :
+| `NodePool`            | `ComputeClass`              | Collapse multiple NodePools into `priorities[]`. |
+| `spec.weight`         | **Order in `priorities[]`** | Top wins. Strictly ordered traversal. |
+| `instance-family In [m6i]` | `machineFamily: n4`    | GCP equivalents: `m6i` -> `n4`, `c6i` -> `c4`. |
 | `capacity-type: spot` | `spot: true`                | Declare per priority.  |
-| `consolidateAfter:    | `consolidationDelayMinutes: | Floor is 1 minute.     |
-: 30s`                  : 1`                          :                        :
-| `drift`               | `activeMigration: {         | Honors PDBs.           |
-:                       : optimizeRulePriority\: true :                        :
-:                       : }`                          :                        :
-| `disruption.budgets`  | **PodDisruptionBudget       | Standard K8s resource. |
-:                       : (PDB)**                     :                        :
+| `consolidateAfter: 30s` | `consolidationDelayMinutes: 1` | Floor is 1 minute. |
+| `drift`               | `activeMigration: { optimizeRulePriority\: true }` | Honors PDBs. |
+| `disruption.budgets`  | **PodDisruptionBudget (PDB)** | Standard K8s resource. |
 
 ## Family Translation (AWS -> GCP)
 

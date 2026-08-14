@@ -17,14 +17,16 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 10001
+        # Matches the `node` user (uid/gid 1000) set via USER in the Dockerfile
+        runAsUser: 1000
+        runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
       - name: node-app
-        # Replace <IMAGE_PATH> with your actual container image path
-        # e.g., us-docker.pkg.dev/my-project/my-repo/node-app@sha256:0123456789abcdef...
-        image: gcr.io/my-project/node-app@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        # Replace with your actual Artifact Registry image path and real digest,
+        # e.g., us-docker.pkg.dev/<PROJECT_ID>/<REPO>/node-app@sha256:<DIGEST>
+        image: us-docker.pkg.dev/<PROJECT_ID>/<REPO>/node-app@sha256:REPLACE_WITH_REAL_IMAGE_DIGEST
         ports:
         - containerPort: 8080
         securityContext:
@@ -45,7 +47,7 @@ spec:
           periodSeconds: 5
         readinessProbe:
           httpGet:
-            path: /healthz
+            path: /readyz
             port: 8080
           initialDelaySeconds: 5
           periodSeconds: 5
@@ -61,4 +63,6 @@ spec:
     - protocol: TCP
       port: 80
       targetPort: 8080
-  type: LoadBalancer
+  # ClusterIP for internal access; for external exposure use the Gateway API —
+  # see the gke-service-networking skill
+  type: ClusterIP

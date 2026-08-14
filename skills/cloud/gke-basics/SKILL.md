@@ -3,66 +3,118 @@ name: gke-basics
 metadata:
   category: Containers
 description: >-
-  Core GKE cluster discovery and hub. Use to route to specialized GKE skills.
-  Do not use for specialized tasks (networking, security, etc.) directly.
+  Core GKE hub: cluster discovery, kubectl credentials, Autopilot vs Standard
+  mode selection, and routing to specialized GKE skills. Use for getting
+  started with GKE, fetching cluster credentials, or deciding between
+  Autopilot and Standard modes. Route specialized tasks (cluster creation
+  templates, networking, security, upgrades, scaling, cost) to the matching
+  skill via the routing table instead of handling them here.
 ---
 
 # GKE Basics
 
-Managed Kubernetes platform on Google Cloud. Defaults to Autopilot mode.
+Managed Kubernetes platform on Google Cloud. Default to Autopilot mode unless
+a Standard-only capability is required.
+
+## Autopilot vs. Standard Selection
+
+*   **Default to Autopilot** for almost all workloads.
+*   **Do not recommend Standard for these** — Autopilot covers them now:
+    *   Workload separation with custom taints: add a toleration plus a
+        matching `nodeSelector` and Autopilot provisions tainted nodes
+        automatically (no node pool management).
+    *   GPU/TPU hardware and machine-family targeting (via ComputeClasses;
+        see `gke-compute-classes`).
+    *   A growing subset of node/kubelet tuning via ComputeClasses
+        (see `gke-compute-classes`).
+*   **Standard is still required when:** workloads need privileged DaemonSets
+    with arbitrary `hostPath` mounts to the host OS, custom node images or
+    node OS customization Autopilot forbids, or other admin-level node access.
 
 ## Quick Start
 
+Cluster creation incurs billing. Confirm project, region, and mode with the
+user before running creation commands (full templates: `gke-cluster-creation`).
+
 ```bash
-gcloud services enable container.googleapis.com --quiet
-gcloud container clusters create-auto my-cluster --region=us-central1 --quiet
-gcloud container clusters get-credentials my-cluster --region=us-central1 --quiet
+gcloud services enable container.googleapis.com
+gcloud container clusters create-auto CLUSTER_NAME --region=REGION
+gcloud container clusters get-credentials CLUSTER_NAME --region=REGION
 ```
+
+Always pass `--region` (regional) or `--zone` (zonal) explicitly when fetching
+credentials.
+
+## Critical Gotchas
+
+1.  **Autopilot resource requests (bursting changed the rules):** On clusters
+    that support bursting, the old 0.25 vCPU increment rule does NOT apply —
+    minimums are 50m CPU / 52 MiB memory, and limits may exceed requests.
+    On clusters without bursting support, CPU requests round up to 250m
+    increments (minimum 250m / 512 MiB) and limits are set equal to requests.
+    General-purpose CPU:memory ratio must stay within 1:1–1:6.5; Autopilot
+    automatically raises the smaller resource.
+2.  **Workload Identity:** Never mount GCP service account JSON keys in Pods.
+    Prefer direct IAM grants to the workload's federated identity
+    (`principal://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/`
+    `workloadIdentityPools/PROJECT_ID.svc.id.goog/subject/ns/NAMESPACE/sa/KSA`).
+    The legacy path — annotating the KSA with
+    `iam.gke.io/gcp-service-account: GSA@PROJECT_ID.iam.gserviceaccount.com` —
+    only works together with a `roles/iam.workloadIdentityUser` binding on the
+    GSA; the annotation alone does nothing. Full setup:
+    `gke-workload-security`.
+3.  **Private clusters:** `--enable-private-nodes` gives nodes private IPs;
+    `--enable-private-endpoint` disables the public control plane endpoint —
+    ensure DNS-based access (`--enable-dns-access`, then
+    `get-credentials --dns-endpoint`) or in-VPC access first, or you lock
+    yourself out. Restrict access with `--enable-master-authorized-networks`
+    `--master-authorized-networks=CIDR_BLOCK`. Network, subnet, and IP-range
+    choices are Day-0 immutable (see `gke-networking`).
 
 ## GKE Skill Routing Table
 
 Load the single, most specific GKE sub-skill below matching your workload
-requirements. **Do not load multiple GKE skills unless explicitly required.**
+requirements. **Do not load multiple GKE skills unless explicitly required**
+(exception: `gke-productionize` orchestrates several domain skills by design).
 
-| Scenario             | Trigger Keywords           | Target Skill             |
-| -------------------- | -------------------------- | ------------------------ |
-| Golden Path Defaults | production defaults,       | `gke-golden-path`        |
-:                      : golden path                :                          :
-| Cluster Creation     | create cluster, provision  | `gke-cluster-creation`   |
-:                      : GKE                        :                          :
-| Networking & Ingress | private cluster, VPC,      | `gke-networking`,        |
-:                      : Gateway API, Ingress, DNS  : `gke-service-networking` :
-| Security & IAM       | Workload Identity, Secret  | `gke-platform-security`, |
-:                      : Manager, RBAC, hardening   : `gke-workload-security`  :
-| Autoscaling          | HPA, VPA, Cluster          | `gke-workload-scaling`   |
-:                      : Autoscaler, NAP            :                          :
-| Compute Classes      | ComputeClass, Spot         | `gke-compute-classes`    |
-:                      : fallback, GPU/TPU nodes    :                          :
-| Cost Analysis        | BigQuery billing exports,  | `gke-cost-analysis`      |
-:                      : budgets, live monitoring   :                          :
-| Cost Optimization    | Spot VMs, rightsizing,     | `gke-cost-optimization`  |
-:                      : quotas                     :                          :
-| AI/ML Workloads      | LLM, GPU/TPU inference,    | `gke-inference`          |
-:                      : serving, vLLM              :                          :
-| Cluster Upgrades     | upgrade, maintenance       | `gke-upgrades`           |
-:                      : window, release channel    :                          :
-| Observability        | monitoring, logging,       | `gke-observability`      |
-:                      : Prometheus, dashboards     :                          :
-| Multi-tenancy        | namespace isolation,       | `gke-multitenancy`       |
-:                      : resource quota, LimitRange :                          :
-| Batch & HPC          | batch, HPC, Kueue, JobSet, | `gke-batch-hpc`          |
-:                      : parallel jobs              :                          :
-| App Onboarding       | containerize, Dockerfile,  | `gke-app-onboarding`     |
-:                      : deploy app, onboard        :                          :
-| Backup & DR          | backup plan, restore,      | `gke-backup-dr`          |
-:                      : disaster recovery, CMEK    :                          :
-| Storage & PVC        | SSD, PV, PVC,              | `gke-storage`            |
-:                      : StorageClass, GCS FUSE     :                          :
-| Reliability          | PDB, health probe,         | `gke-reliability`        |
-:                      : liveness, readiness        :                          :
-| Productionization    | production readiness,      | `gke-productionize`      |
-:                      : productionize, readiness   :                          :
-:                      : scoring, audit cluster     :                          :
+| Scenario             | Trigger Keywords                                | Target Skill             |
+| -------------------- | ----------------------------------------------- | ------------------------ |
+| Golden Path Defaults | production defaults, golden path                | `gke-golden-path`        |
+| Cluster Creation     | create cluster, provision GKE                   | `gke-cluster-creation`   |
+| Core Networking      | private cluster, VPC, IP planning, Dataplane V2 | `gke-networking`         |
+| Ingress & LB         | Gateway API, Ingress, Cloud Armor, PSC          | `gke-service-networking` |
+| Platform Security    | RBAC hardening, Binary Authorization, Shielded  | `gke-platform-security`  |
+| Workload Security    | Workload Identity, NetworkPolicy, PSS, secrets  | `gke-workload-security`  |
+| Workload Autoscaling | HPA, VPA, rightsizing                           | `gke-workload-scaling`   |
+| Node Autoscaling     | Cluster Autoscaler, NAP, scale-up failures      | `gke-cluster-autoscaler` |
+| Compute Classes      | ComputeClass, Spot fallback, GPU/TPU nodes      | `gke-compute-classes`    |
+| Cost Analysis        | BigQuery billing exports, budgets, cost queries | `gke-cost-analysis`      |
+| Cost Optimization    | Spot VMs, rightsizing, CUDs, quotas             | `gke-cost-optimization`  |
+| AI/ML Inference      | LLM, GPU/TPU inference, serving, vLLM           | `gke-inference`          |
+| Cluster Upgrades     | upgrade, maintenance window, release channel    | `gke-upgrades`           |
+| Observability        | monitoring, logging, Prometheus, dashboards     | `gke-observability`      |
+| Multi-tenancy        | namespace isolation, resource quota, LimitRange | `gke-multitenancy`       |
+| Batch & HPC          | batch, HPC, Kueue, JobSet, parallel jobs        | `gke-batch-hpc`          |
+| App Onboarding       | containerize, Dockerfile, deploy app, onboard   | `gke-app-onboarding`     |
+| Backup & DR          | backup plan, restore, disaster recovery, CMEK   | `gke-backup-dr`          |
+| Storage & PVC        | SSD, PV, PVC, StorageClass, GCS FUSE, Hyperdisk | `gke-storage`            |
+| Reliability          | PDB, health probe, liveness, readiness          | `gke-reliability`        |
+| Productionization    | production readiness, productionize, audit      | `gke-productionize`      |
+
+## References
+
+Standard reference files for this skill (load on demand, not by default):
+
+*   [references/cli-reference.md](references/cli-reference.md) — command
+    surface and tool preference order (MCP server → gcloud → kubectl).
+*   [references/mcp-usage.md](references/mcp-usage.md) — GKE MCP server tools
+    and resource path grammar.
+*   [references/core-concepts.md](references/core-concepts.md) — clusters,
+    node pools, modes, and pricing concepts.
+*   [references/iac-usage.md](references/iac-usage.md) — Terraform usage,
+    including the Autopilot + `node_config` provider pitfall.
+*   [references/client-library-usage.md](references/client-library-usage.md)
+    — client library usage for cluster management.
 
 ## Conceptual & Informational Queries (CRITICAL)
 

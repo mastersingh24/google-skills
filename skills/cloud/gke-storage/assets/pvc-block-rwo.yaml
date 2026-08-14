@@ -1,0 +1,12 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: database-pvc # Replace with your PVC name
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: premium-rwo # pd-ssd; use standard-rwo for pd-balanced
+  resources:
+    requests:
+      storage: 100Gi # Replace with the required size

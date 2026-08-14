@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sandboxed-pod # Replace with your pod name
+spec:
+  runtimeClassName: gvisor # Schedules onto a GKE Sandbox (gVisor) node pool
+  containers:
+    - name: app
+      image: nginx # Replace with your container image
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi

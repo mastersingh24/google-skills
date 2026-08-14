@@ -1,0 +1,37 @@
+---
+apiVersion: kubeflow.org/v2beta1
+kind: MPIJob
+metadata:
+  name: hpc-simulation # Replace with your MPIJob name
+spec:
+  slotsPerWorker: 4 # Replace with MPI slots per worker
+  mpiReplicaSpecs:
+    Launcher:
+      replicas: 1
+      template:
+        spec:
+          containers:
+            - name: launcher
+              image: my-mpi-image # Replace with your MPI image
+              command: ["mpirun", "-np", "32", "./simulation"] # Replace command
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: "2Gi"
+                limits:
+                  cpu: "2"
+                  memory: "4Gi"
+    Worker:
+      replicas: 8 # Replace with worker count
+      template:
+        spec:
+          containers:
+            - name: worker
+              image: my-mpi-image # Replace with your MPI image
+              resources:
+                requests:
+                  cpu: "4"
+                  memory: "8Gi"
+                limits:
+                  cpu: "8"
+                  memory: "16Gi"

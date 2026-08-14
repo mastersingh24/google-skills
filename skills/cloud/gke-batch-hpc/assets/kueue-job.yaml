@@ -1,0 +1,23 @@
+---
+# Jobs must carry the queue-name label to be admitted by Kueue
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch-job # Replace with your Job name
+  namespace: batch-jobs # Replace with your namespace (must have a LocalQueue)
+  labels:
+    kueue.x-k8s.io/queue-name: batch-local # Replace with your LocalQueue name
+spec:
+  parallelism: 10
+  completions: 100
+  backoffLimit: 3
+  template:
+    spec:
+      containers:
+        - name: worker
+          image: my-image # Replace with your worker image
+          resources:
+            requests:
+              cpu: "1"
+              memory: "2Gi"
+      restartPolicy: Never

@@ -28,8 +28,7 @@ Use `locations/-` to match all regions when listing.
 | Tool             | Mode        | Purpose                                   |
 | ---------------- | ----------- | ----------------------------------------- |
 | `list_clusters`  | READ        | Discover clusters in a project/region     |
-| `get_cluster`    | READ        | Inspect cluster config. Use `readMask` to |
-:                  :             : select fields                             :
+| `get_cluster`    | READ        | Inspect cluster config. Use `readMask` to select fields |
 | `create_cluster` | MUTATE      | Create a cluster from JSON config         |
 | `update_cluster` | DESTRUCTIVE | Change Day-1 cluster settings             |
 
@@ -46,15 +45,11 @@ Tool               | Mode        | Purpose
 
 | Tool                     | Mode        | Purpose                             |
 | ------------------------ | ----------- | ----------------------------------- |
-| `get_k8s_resource`       | READ        | List/get any K8s resource (supports |
-:                          :             : label/field selectors)              :
-| `describe_k8s_resource`  | READ        | Detailed info with events and       |
-:                          :             : conditions                          :
-| `apply_k8s_manifest`     | DESTRUCTIVE | Apply YAML manifests (supports      |
-:                          :             : `dryRun`)                           :
+| `get_k8s_resource`       | READ        | List/get any K8s resource (supports label/field selectors) |
+| `describe_k8s_resource`  | READ        | Detailed info with events and conditions |
+| `apply_k8s_manifest`     | DESTRUCTIVE | Apply YAML manifests (supports `dryRun`) |
 | `patch_k8s_resource`     | DESTRUCTIVE | JSON patch resource fields          |
-| `delete_k8s_resource`    | DESTRUCTIVE | Remove resources (supports          |
-:                          :             : `cascade`, `dryRun`)                :
+| `delete_k8s_resource`    | DESTRUCTIVE | Remove resources (supports `cascade`, `dryRun`) |
 | `list_k8s_api_resources` | READ        | Discover available resource types   |
 
 ### Diagnostics & Observability
@@ -62,8 +57,7 @@ Tool               | Mode        | Purpose
 | Tool                     | Mode | Purpose                                   |
 | ------------------------ | ---- | ----------------------------------------- |
 | `list_k8s_events`        | READ | Scheduling failures, OOM kills, evictions |
-| `get_k8s_logs`           | READ | Container logs (supports `tail`, `since`, |
-:                          :      : `previous`)                               :
+| `get_k8s_logs`           | READ | Container logs (supports `tail`, `since`, `previous`) |
 | `get_k8s_cluster_info`   | READ | Control plane and service endpoints       |
 | `get_k8s_version`        | READ | Kubernetes server version                 |
 | `get_k8s_rollout_status` | READ | Deployment/StatefulSet rollout progress   |

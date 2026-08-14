@@ -64,7 +64,8 @@ leaving `statefulsets`/`daemonsets`/`replicasets` (apps), `jobs`/`cronjobs`
     `kubernetes.io/metadata.name: <NS>`).
 -   Apply: `kubectl apply -f restrict-computeclass-usage-vap.yaml`.
 
-Denial surfaces as: `admission webhook ... denied the request: This namespace
-cannot request ComputeClass <NAME> ...`.
+Denial surfaces as: `ValidatingAdmissionPolicy 'restrict-computeclass-usage'
+with binding 'restrict-computeclass-usage-binding' denied request: This
+namespace cannot request ComputeClass <NAME> ...`.
 
 Source: GKE docs — *restrict-computeclass-usage-admission* tutorial.

@@ -11,15 +11,11 @@ spec:
   minReplicas: 1
   maxReplicas: 10
   metrics:
+    # CPU only — pair with VPA on memory ("HPA on CPU, VPA on Memory" pattern);
+    # HPA and VPA must not act on the same metric or they thrash.
     - type: Resource
       resource:
         name: cpu
         target:
           type: Utilization
           averageUtilization: 50
-    - type: Resource
-      resource:
-        name: memory
-        target:
-          type: Utilization
-          averageUtilization: 70

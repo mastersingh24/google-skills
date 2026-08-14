@@ -1,0 +1,19 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch-job # Replace with your Job name
+spec:
+  parallelism: 10 # Replace with concurrent pod count
+  completions: 100 # Replace with total completions required
+  backoffLimit: 3
+  template:
+    spec:
+      containers:
+        - name: worker
+          image: my-image # Replace with your worker image
+          resources:
+            requests:
+              cpu: "1"
+              memory: "2Gi"
+      restartPolicy: Never

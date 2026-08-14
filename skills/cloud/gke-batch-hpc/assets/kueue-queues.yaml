@@ -1,0 +1,32 @@
+---
+# Define a ResourceFlavor (referenced by the ClusterQueue below)
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ResourceFlavor
+metadata:
+  name: default
+---
+# Define a ClusterQueue
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ClusterQueue
+metadata:
+  name: batch-queue # Replace with your ClusterQueue name
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: default
+          resources:
+            - name: "cpu"
+              nominalQuota: 100 # Replace with your CPU quota
+            - name: "memory"
+              nominalQuota: "200Gi" # Replace with your memory quota
+---
+# Allow a namespace to use the queue
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: LocalQueue
+metadata:
+  name: batch-local # Replace with your LocalQueue name
+  namespace: batch-jobs # Replace with your namespace
+spec:
+  clusterQueue: batch-queue

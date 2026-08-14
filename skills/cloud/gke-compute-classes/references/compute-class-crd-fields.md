@@ -17,32 +17,15 @@ spec:
 
 ## Top-Level Spec Fields
 
-| Field                          | Purpose              | Default / Note       |
-| ------------------------------ | -------------------- | -------------------- |
-| `nodePoolAutoCreation.enabled` | Enable node pool     | `false`              |
-:                                : auto-creation for    :                      :
-:                                : this ComputeClass.   :                      :
-:                                : **Does NOT require   :                      :
-:                                : cluster-level Node   :                      :
-:                                : Auto Provisioning.** :                      :
-| `nodePoolConfig`               | Defaults for node    | See below.           |
-:                                : pool auto-creation   :                      :
-:                                : pools (image, SA,    :                      :
-:                                : labels, taints).     :                      :
-| `priorityDefaults`             | Defaults applied to  | e.g. `zones`,        |
-:                                : all `priorities[]`   : `sysctls`.           :
-:                                : entries.             :                      :
-| `priorities[]`                 | Ordered list of      | Tried top-to-bottom. |
-:                                : provisioning         :                      :
-:                                : attempts.            :                      :
-| `autoscalingPolicy`            | Consolidation        | `1` min floor.       |
-:                                : thresholds and       :                      :
-:                                : delay.               :                      :
-| `activeMigration`              | Drift logic to       | Honors PDBs.         |
-:                                : higher priorities.   :                      :
-| `whenUnsatisfiable`            | Fallback behavior    | `DoNotScaleUp`       |
-:                                : when priorities      : (Default).           :
-:                                : exhaust.             :                      :
+| Field | Purpose | Default / Note |
+| ----- | ------- | -------------- |
+| `nodePoolAutoCreation.enabled` | Enable node pool auto-creation for this ComputeClass. **Does NOT require cluster-level Node Auto Provisioning.** | `false` |
+| `nodePoolConfig` | Defaults for node pool auto-creation pools (image, SA, labels, taints). | See below. |
+| `priorityDefaults` | Defaults applied to all `priorities[]` entries. | e.g. `zones`, `sysctls`. |
+| `priorities[]` | Ordered list of provisioning attempts. | Tried top-to-bottom. |
+| `autoscalingPolicy` | Consolidation thresholds and delay. | `1` min floor. |
+| `activeMigration` | Drift logic to higher priorities. | Honors PDBs. |
+| `whenUnsatisfiable` | Fallback behavior when priorities exhaust. | `DoNotScaleUp` (Default). |
 
 ## `nodePoolConfig` (node pool auto-creation Only)
 
@@ -78,7 +61,7 @@ Applied to pools created by the autoscaler.
 -   `gpu` / `tpu`: Accelerator requests (count, type, topology).
 -   `nodepools`: (Standard Only) List of manual pool names to target.
 -   `nodeSystemConfig`:
-    -   `linuxNodeConfig`: `sysctls` (e.g., `net.ipv4.tcp_tw_reuse: true`,
+    -   `linuxNodeConfig`: `sysctls` (e.g., `net.ipv4.tcp_tw_reuse: 1`,
         `net.core.somaxconn: 4096`). **Never quote integer or boolean values.**
     -   `kubeletConfig`: `cpuCfsQuota`, `podPidsLimit`, etc.
 -   `storage`: Set `bootDiskType`, `bootDiskSize`, and `localSSDCount`

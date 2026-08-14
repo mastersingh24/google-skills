@@ -1,0 +1,14 @@
+---
+# PodDisruptionBudget: protects against voluntary disruptions (upgrades,
+# autoscaler scale-down). Leave room for at least one disruption — see the
+# "PDBs can stall node upgrades" gotcha in SKILL.md.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: my-app-pdb # Replace with <app>-pdb
+  namespace: default # Replace with your namespace
+spec:
+  minAvailable: 2 # Or use maxUnavailable: 1 (never both)
+  selector:
+    matchLabels:
+      app: my-app # Replace with your app label

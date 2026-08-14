@@ -59,12 +59,23 @@ kubectl apply -f assets/hpa-example.yaml
 kubectl get hpa
 ```
 
-**Custom Metrics & External Metrics:** For GKE, the modern and recommended
-approach for scaling based on Cloud Monitoring metrics (e.g., Pub/Sub queue
-length) is to use the **External** metric type, which is natively supported by
-the GKE control plane without requiring the Custom Metrics Adapter. For
-application-specific metrics exposed via Prometheus, you can use **Google Cloud
-Managed Service for Prometheus** or the Prometheus Adapter.
+**Custom Metrics & External Metrics:** Scaling on Cloud Monitoring metrics
+(e.g., Pub/Sub queue length) requires deploying the **Custom Metrics
+Stackdriver Adapter** in the cluster — it is not served natively by the GKE
+control plane. Decision rule for the HPA metric block:
+
+-   **Custom metrics** (`type: Pods` or `Object`): metrics your workload emits
+    to Cloud Monitoring (`custom.googleapis.com|...` or scraped via Managed
+    Service for Prometheus). Tied to the Pods being scaled.
+-   **External metrics** (`type: External`): metrics originating outside the
+    cluster (e.g.,
+    `pubsub.googleapis.com|subscription|num_undelivered_messages`).
+
+Adapter install commands, the Workload Identity IAM binding, and a worked
+Pub/Sub external-metric HPA manifest:
+[references/cloud-monitoring-hpa.md](references/cloud-monitoring-hpa.md).
+For application-specific metrics exposed via Prometheus, you can use **Google
+Cloud Managed Service for Prometheus** or the Prometheus Adapter.
 
 ### 3. Vertical Pod Autoscaling (VPA)
 
@@ -106,8 +117,9 @@ configuration template.
     -   *Typical Pattern:* HPA on CPU, VPA on Memory.
 3.  **Pod Disruption Budgets (PDBs):** Define PDBs to ensure application
     availability during scaling events or node upgrades.
-4.  **HPA Lag:** HPA has a stabilization window (default 5 mins) to prevent
-    rapid fluctuation.
+4.  **HPA Lag:** HPA has a scale-down stabilization window (default 300s) to
+    prevent rapid fluctuation; scale-up has no stabilization window by default
+    (0s).
 5.  **VPA "Auto" Mode Risks:** In "Auto" mode, VPA restarts pods to change
     resources. Ensure your application handles restarts gracefully (e.g.,
     handles SIGTERM).
@@ -131,4 +143,4 @@ Condition                     | Recommendation                       | Risk
 CPU request >5x P95 actual    | Reduce to `P95 * 1.2`                | Medium
 Memory request >3x P95 actual | Reduce to `P95 * 1.2`                | Medium
 CPU request >2x P95 actual    | Rightsizing with 20% buffer          | Low
-No resource limits set        | Add limits to prevent noisy-neighbor | Low
+No resource requests set      | Add requests — enables bin-packing   | Low

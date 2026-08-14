@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared-data # Replace with your PVC name
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: standard-rwx # Filestore Basic HDD; premium-rwx for Basic SSD
+  resources:
+    requests:
+      # Filestore minimum is 1 TiB for Basic tier — even a small RWX PVC
+      # provisions (and bills for) a full 1 TiB Filestore instance.
+      storage: 1Ti

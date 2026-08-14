@@ -1,0 +1,18 @@
+---
+# Opts a single-replica stateful workload into the Stateful HA Operator
+# (requires the StatefulHA cluster addon).
+apiVersion: ha.gke.io/v1
+kind: HighAvailabilityApplication
+metadata:
+  name: my-stateful-app # Must match the protected application's name
+  namespace: default # Replace with the application's namespace
+spec:
+  resourceSelection:
+    resourceKind: StatefulSet
+  policy:
+    storageSettings:
+      requireSynchronousReplication: false
+    failoverSettings:
+      forceDeleteStrategy: AfterNodeUnreachable
+      afterNodeUnreachable:
+        afterNodeUnreachableSeconds: 20

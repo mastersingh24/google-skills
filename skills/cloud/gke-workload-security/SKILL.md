@@ -45,64 +45,89 @@ script.
 **Command:**
 
 ```bash
-scripts/audit_cluster.sh <cluster-name> <region> <project-id>
+scripts/audit_cluster.sh <cluster-name> <location> <project-id>
 ```
 
 ### 2. Configure Workload Identity
 
-Workload Identity allows Kubernetes Service Accounts (KSAs) to impersonate
-Google Service Accounts (GSAs). This is the recommended method for workloads to
-access Google Cloud APIs.
+Workload Identity Federation lets Kubernetes Service Accounts (KSAs)
+authenticate to Google Cloud APIs. It is the recommended method for workloads
+to access Google Cloud APIs, and supports two setups: a direct IAM binding on
+the KSA principal (recommended) or legacy impersonation of a Google Service
+Account (GSA).
 
-**Steps:**
+**Option A — Direct IAM binding (recommended):** Grant IAM roles directly to
+the KSA principal. No GSA and no KSA annotation are needed.
 
 1.  **Create Namespace and KSA:**
 
     ```bash
-    kubectl create namespace workload-identity-test-ns
-    kubectl create serviceaccount <ksa-name> \
-        --namespace workload-identity-test-ns
+    kubectl create namespace <namespace>
+    kubectl create serviceaccount <ksa-name> --namespace <namespace>
     ```
+
+2.  **Grant the KSA principal access to the needed resource/role:**
+
+    ```bash
+    gcloud projects add-iam-policy-binding <project-id> \
+        --role <role> \
+        --member "principal://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/<project-id>.svc.id.goog/subject/ns/<namespace>/sa/<ksa-name>"
+    ```
+
+**Option B — GSA impersonation (legacy):** Bind the KSA to a Google Service
+Account (GSA) that holds the IAM roles.
+
+1.  **Create Namespace and KSA:** (as in Option A)
 
 2.  **Bind KSA to GSA:**
 
     ```bash
     gcloud iam service-accounts add-iam-policy-binding <gsa-name>@<project-id>.iam.gserviceaccount.com \
         --role roles/iam.workloadIdentityUser \
-        --member "serviceAccount:<project-id>.svc.id.goog[workload-identity-test-ns/<ksa-name>]"
+        --member "serviceAccount:<project-id>.svc.id.goog[<namespace>/<ksa-name>]"
     ```
 
 3.  **Annotate KSA:**
 
     ```bash
     kubectl annotate serviceaccount <ksa-name> \
-        --namespace workload-identity-test-ns \
+        --namespace <namespace> \
         iam.gke.io/gcp-service-account=<gsa-name>@<project-id>.iam.gserviceaccount.com
     ```
 
-4.  **Verify Example Pod:** Use existing asset
-    `assets/workload-identity-pod.yaml` to test the configuration. Update the
-    `<ksa-name>` in the file first.
+**Verify Example Pod:** Use existing asset
+`assets/workload-identity-pod.yaml` to test the configuration. Update the
+`<ksa-name>` and `<namespace>` in the file first.
 
-    ```bash
-    kubectl apply -f assets/workload-identity-pod.yaml -n workload-identity-test-ns
-    ```
+```bash
+kubectl apply -f assets/workload-identity-pod.yaml -n <namespace>
+```
 
 ### 3. Implement Network Policies
 
 Control traffic flow between Pods using Network Policies. By default, all
 traffic is allowed.
 
-**Enable Network Policy Enforcement:**
+**Enable Network Policy Enforcement (Calico, two steps):**
 
 ```bash
+# Step 1: Enable the NetworkPolicy addon on the control plane (master)
 gcloud container clusters update <cluster-name> \
     --update-addons=NetworkPolicy=ENABLED \
     --region <region>
+
+# Step 2: Enable enforcement on the nodes
+gcloud container clusters update <cluster-name> \
+    --enable-network-policy \
+    --region <region>
 ```
 
+> [!WARNING] Step 2 **recreates all node pools**, which is disruptive to
+> running workloads. Plan for a maintenance window.
+
 > [!NOTE] If your cluster uses Dataplane V2 (`--enable-dataplane-v2`), Network
-> Policy enforcement is built-in and this step is not required (and may fail).
+> Policy enforcement is built-in and **neither step is required** (and they may
+> fail). NetworkPolicy objects are enforced natively by Dataplane V2.
 
 **Apply Default Deny Policy:** Isolate namespaces by denying all ingress and
 egress traffic by default.
@@ -113,25 +138,28 @@ egress traffic by default.
 kubectl apply -f assets/default-deny-netpol.yaml -n <target-namespace>
 ```
 
+> [!WARNING] Default-deny **egress also blocks DNS**, which breaks most
+> workloads. Pair the default-deny policy with an allow rule for port 53 over
+> **both UDP and TCP** to `kube-dns` (see the DNS allow policy in the
+> `gke-multitenancy` skill).
+
 ### 4. GKE Sandbox (gVisor) Pod Isolation
 
 Run untrusted workloads in a sandbox for extra kernel isolation. *(Note:
-Enabling Shielded Nodes (`--enable-shielded-nodes`) and GKE Sandbox
-(`--enable-gke-sandbox`) at the cluster control plane level are platform-level
-actions covered in the `gke-platform-security` skill.)*
+Enabling Shielded Nodes (`--enable-shielded-nodes`) and creating GKE Sandbox
+node pools (`gcloud container node-pools create ... --sandbox type=gvisor`)
+are platform-level actions covered in the `gke-platform-security` skill.)*
 
-**Run a Sandboxed Pod:** Add `runtimeClassName: gvisor` to your Pod spec:
+**Run a Sandboxed Pod:** Add the following to your Pod spec (full deployable
+example in `assets/gvisor-pod.yaml`):
 
 ```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: sandboxed-pod
 spec:
   runtimeClassName: gvisor
-  containers:
-  - name: app
-    image: nginx
+```
+
+```bash
+kubectl apply -f assets/gvisor-pod.yaml -n <namespace>
 ```
 
 ### 5. Pod Security Standards
@@ -156,38 +184,16 @@ Mount secrets from Google Cloud Secret Manager directly as volumes in your pods.
 
 **Prerequisites**: Secret Manager CSI driver must be enabled on the cluster.
 
-**Example SecretProviderClass:**
+**Templates** (edit the `# Replace ...` placeholders first):
 
-```yaml
-apiVersion: secrets-store.csi.x-k8s.io/v1
-kind: SecretProviderClass
-metadata:
-  name: my-secret-provider
-spec:
-  provider: gcp
-  parameters:
-    secrets: |
-      - resourceName: "projects/<project-id>/secrets/my-secret/versions/latest"
-        fileName: "my-secret-file"
-```
+-   `assets/secret-provider-class.yaml` — `SecretProviderClass` mapping a
+    Secret Manager secret version to a mounted file.
+-   `assets/secret-csi-pod.yaml` — Pod mounting the secret via the
+    `secrets-store.csi.k8s.io` CSI volume driver.
 
-**Example Pod Spec excerpt:**
-
-```yaml
-spec:
-  containers:
-    - name: my-app
-      volumeMounts:
-        - name: secrets-store-inline
-          mountPath: "/mnt/secrets"
-          readOnly: true
-  volumes:
-    - name: secrets-store-inline
-      csi:
-        driver: secrets-store.csi.k8s.io
-        readOnly: true
-        volumeAttributes:
-          secretProviderClass: "my-secret-provider"
+```bash
+kubectl apply -f assets/secret-provider-class.yaml -n <namespace>
+kubectl apply -f assets/secret-csi-pod.yaml -n <namespace>
 ```
 
 ### 7. Enable Network Policy Logging
@@ -196,26 +202,43 @@ If using GKE Dataplane V2, you can log allowed and denied connections.
 
 **Steps:**
 
-1.  Configure the `NetworkLogging` custom resource.
+1.  Configure the `NetworkLogging` custom resource (must be named `default`)
+    using the template in `assets/network-logging.yaml`:
 
-**Example NetworkLogging Manifest:**
+    ```bash
+    kubectl apply -f assets/network-logging.yaml
+    ```
 
-```yaml
-apiVersion: networking.gke.io/v1alpha1
-kind: NetworkLogging
-metadata:
-  name: default
-spec:
-  cluster:
-    allow:
-      log: true
-      delegate: true
-    deny:
-      log: true
-      delegate: true
-```
+This will log connection details to Cloud Logging cluster-wide. With
+`delegate: false`, all matching connections are logged. Setting
+`delegate: true` instead logs a connection **only** if the matching
+NetworkPolicy is annotated with
+`policy.network.gke.io/enable-logging: "true"` (allow) — use it to opt in
+per policy rather than log cluster-wide.
 
-This will log connection details to Cloud Logging.
+## AI Workload Security
+
+Pointers for securing inference endpoints and agents on GKE (see
+[AI security best practices](https://docs.cloud.google.com/kubernetes-engine/security/ai-security-best-practices)):
+
+-   **Model Armor + GKE Inference Gateway**: When exposing model inference
+    endpoints, route traffic through GKE Inference Gateway with Model Armor
+    integration for inline prompt/response inspection — detects prompt
+    injection, sensitive data exposure, and harmful content. Use Model Armor
+    logs and gateway metrics for threat detection (system prompt extraction,
+    token/cost abuse) and incident response.
+-   **GKE Agent Sandbox (GA)**: Run agents that execute generated code or call
+    unverified third-party tools inside Agent Sandbox — gVisor-isolated
+    `Sandbox`/`SandboxTemplate`/`SandboxClaim` primitives (a Kubernetes SIG
+    Apps subproject) with support for default-deny NetworkPolicy. Prefer this
+    over hand-rolled `runtimeClassName: gvisor` pods for agent code execution.
+-   **AI bill of materials**: Use the open-source `k8s-aibom` tool
+    (GoogleCloudPlatform on GitHub) to inventory models, datasets, and
+    frameworks running in the cluster for supply chain visibility.
+-   **Confidential GKE Nodes for accelerators**: Hardware memory encryption now
+    extends to GPUs and TPUs (alongside AMD SEV-SNP / Intel TDX CPUs) — use
+    for regulated or sensitive inference and to protect model weights in use.
+    Does not protect against app-level exploits or node-level access.
 
 ## Best Practices
 

@@ -7,12 +7,17 @@ description: >-
   (NEGs), Private Service Connect (PSC), or Google-managed SSL certificates on
   GKE. Don't use for core cluster IP planning, Dataplane V2 network policies, or
   node NAT egress (use gke-networking instead).
+metadata:
+  category: Networking
 ---
 
 # GKE Service Networking Skill
 
 This skill provides workflows for exposing applications running on GKE securely
 to the internet or internal networks.
+
+Deployable manifest templates live in `assets/` — edit the
+`# Replace ...` placeholders before applying.
 
 ## Workflows
 
@@ -21,95 +26,50 @@ to the internet or internal networks.
 The Gateway API is the modern way to manage routing in Kubernetes.
 
 **Prerequisites**: Gateway API must be enabled on the cluster (enabled by
-default in GKE 1.24+).
+default on new clusters running GKE 1.26+; on older supported versions enable
+it with `--gateway-api=standard`).
 
-**Example Gateway Manifest:**
+**Templates:**
 
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: {gateway_name}
-  namespace: {namespace}
-spec:
-  gatewayClassName: gke-l7-global-external-managed # GKE managed external L7 load balancer
-  listeners:
-    - name: http
-      protocol: HTTP
-      port: 80
-```
+-   `assets/gateway.yaml` — external Gateway using the
+    `gke-l7-global-external-managed` GatewayClass with an HTTP listener.
+-   `assets/httproute.yaml` — HTTPRoute attaching to the Gateway via
+    `parentRefs` and routing a path prefix to a Service `backendRef`.
 
-**Example HTTPRoute Manifest:**
-
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: {route_name}
-  namespace: {namespace}
-spec:
-  parentRefs:
-    - name: {gateway_name}
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - name: {service_name}
-          port: 80
+```bash
+kubectl apply -f assets/gateway.yaml
+kubectl apply -f assets/httproute.yaml
 ```
 
 ### 2. Configure Standard GKE Ingress
 
 Use standard Ingress for simpler use cases or legacy setups.
 
-**Example Ingress Manifest:**
-
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {ingress_name}
-  namespace: {namespace}
-  annotations:
-    kubernetes.io/ingress.class: "gce"
-spec:
-  rules:
-    - http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {service_name}
-                port:
-                  number: 80
-```
+**Template:** `assets/ingress.yaml` — GCE Ingress
+(`kubernetes.io/ingress.class: "gce"` annotation) routing to a Service.
 
 ### 3. Secure with Cloud Armor
 
 Cloud Armor provides WAF and DDoS protection.
 
-**Enable Cloud Armor via BackendConfig:**
+1.  Create a Security Policy in Cloud Armor:
 
-1.  Create a Security Policy in Cloud Armor (usually via gcloud or Terraform).
-2.  Reference it in a `BackendConfig` in GKE.
+    ```bash
+    gcloud compute security-policies create {security_policy_name} \
+      --description "WAF policy for {app_name}"
 
-**Example BackendConfig:**
+    # Example rule: block an abusive IP range
+    gcloud compute security-policies rules create 1000 \
+      --security-policy {security_policy_name} \
+      --action deny-403 \
+      --src-ip-ranges "203.0.113.0/24" \
+      --description "Block abusive range"
+    ```
 
-```yaml
-apiVersion: cloud.google.com/v1
-kind: BackendConfig
-metadata:
-  name: {backend_config_name}
-  namespace: {namespace}
-spec:
-  securityPolicy:
-    name: {security_policy_name}
-```
+2.  Reference it in a `BackendConfig`: `assets/backendconfig.yaml` (sets
+    `spec.securityPolicy.name`).
 
-1.  Associate `BackendConfig` with your `Service` via annotations:
+3.  Associate the `BackendConfig` with your `Service` via annotations:
 
     ```yaml
     # In your Kubernetes Service manifest metadata.annotations:
@@ -122,46 +82,24 @@ spec:
 
 Automatically provision and renew SSL certificates.
 
-**Example ManagedCertificate (Legacy Ingress):**
+**Legacy Ingress approach:** apply `assets/managed-certificate.yaml`
+(a `ManagedCertificate` listing your domains), then reference it in the
+Ingress annotations:
 
 ```yaml
-apiVersion: networking.gke.io/v1
-kind: ManagedCertificate
-metadata:
-  name: {certificate_name}
-spec:
-  domains:
-    - {domain_name}
+networking.gke.io/managed-certificates: {certificate_name}
 ```
 
-Reference it in Ingress annotations: `networking.gke.io/managed-certificates:
-{certificate_name}`.
-
-**Gateway API Approach:** For standard Certificate Manager integration, create a
-`CertificateMap` and reference it directly in the Gateway metadata annotations
-using `networking.gke.io/cert-map: {certificate_map_name}`, or reference a
-Kubernetes Secret in the HTTPS listener:
+**Gateway API approach:** for standard Certificate Manager integration,
+create a `CertificateMap` and reference it in the Gateway metadata
+annotations:
 
 ```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: {gateway_name}
-  namespace: {namespace}
-  annotations:
-    networking.gke.io/cert-map: {certificate_map_name} # For Certificate Manager maps
-spec:
-  gatewayClassName: gke-l7-global-external-managed
-  listeners:
-    - name: https
-      protocol: HTTPS
-      port: 443
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: {secret_name} # Or directly reference a Kubernetes Secret
+networking.gke.io/certmap: {certificate_map_name}
 ```
+
+Alternatively, reference a Kubernetes Secret in the HTTPS listener's
+`tls.certificateRefs`. Both variants are in `assets/gateway-https.yaml`.
 
 ### 5. Enable Container-Native Load Balancing (Recommended)
 
@@ -174,64 +112,43 @@ directly, rather than targeting nodes. This improves latency and distribution.
 
 -   For GKE Ingress and Gateway API, container-native load balancing is enabled
     by default via Network Endpoint Groups (NEGs).
--   To verify or explicitly enable it for a Service, use the
-    `cloud.google.com/neg` annotation.
+-   To verify or explicitly enable it for a Service, use the annotation:
 
-**Example Service Manifest:**
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: {service_name}
-  annotations:
-    cloud.google.com/neg: '{"ingress": true}' # Enabled for Ingress
-spec:
-  ports:
-    - protocol: TCP
-      port: 80
-      targetPort: 8080
-  selector:
-    app: {app_name}
-  type: ClusterIP
-```
+    ```yaml
+    # In your Kubernetes Service manifest metadata.annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    ```
 
 ### 6. Configure Private Service Connect (PSC)
 
 Private Service Connect allows you to expose services in one VPC to consumers in
 another VPC securely, without VPC peering.
 
+**Prerequisite**: The backing Service must be an internal passthrough Network
+Load Balancer — i.e. `type: LoadBalancer` with the
+`networking.gke.io/load-balancer-type: "Internal"` annotation. The
+`ServiceAttachment` requires this; a ClusterIP or external LoadBalancer
+Service will not work.
+
 **Steps:**
 
-1.  Create an internal load balancer for your service.
-2.  Create a `ServiceAttachment` referencing the load balancer.
+1.  Create an internal LoadBalancer Service for your workload.
+2.  Create a `ServiceAttachment` referencing that Service:
+    `assets/service-attachment.yaml` (sets `connectionPreference`, the PSC
+    NAT subnet, and the Service `resourceRef`).
+3.  Share the `ServiceAttachment` URI with consumers to create a PSC endpoint
+    in their VPC.
 
-**Example ServiceAttachment Manifest:**
+## Gotchas
 
-```yaml
-apiVersion: networking.gke.io/v1
-kind: ServiceAttachment
-metadata:
-  name: {attachment_name}
-  namespace: {namespace}
-spec:
-  connectionPreference: ACCEPT_AUTOMATIC
-  natSubnets:
-    - {nat_subnet_name} # Subnet dedicated for PSC NAT
-  resourceRef:
-    kind: Service
-    name: {service_name}
-```
-
-Share the `ServiceAttachment` URI with consumers to create a PSC endpoint in
-their VPC.
-
-## Best Practices
-
-1.  **Prefer Gateway API**: It offers more flexibility and role separation than
-    Ingress.
-2.  **Enable Cloud Armor**: Always protect public-facing endpoints with Cloud
-    Armor.
-3.  **Use Managed Certificates**: Avoid managing certificate renewals manually.
-4.  **Use Container-Native Load Balancing**: Always use NEGs for HTTP(S) load
-    balancing to reduce latency and improve traffic distribution.
+1.  **Certificate Manager API must be enabled** for the
+    `networking.gke.io/certmap` annotation to work
+    (`gcloud services enable certificatemanager.googleapis.com`); without it
+    the Gateway fails to provision the certificate map.
+2.  **Regional Gateway classes need a proxy-only subnet**: classes like
+    `gke-l7-regional-external-managed` and `gke-l7-rilb` require a subnet with
+    `--purpose=REGIONAL_MANAGED_PROXY` in the region; the Gateway stays
+    unprogrammed without it.
+3.  **ManagedCertificate provisioning depends on DNS**: the certificate stays
+    in `Provisioning` until the domain's A/AAAA records point at the load
+    balancer IP, and can take 15-60 minutes after DNS is correct.

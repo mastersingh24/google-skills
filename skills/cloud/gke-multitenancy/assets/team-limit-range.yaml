@@ -1,0 +1,21 @@
+---
+# Per-container defaults and maximums for a tenant namespace.
+# Always keep explicit default and defaultRequest values (see the LimitRange
+# semantics callout in SKILL.md).
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-a-limits # Replace with <team>-limits
+  namespace: team-a # Replace with your team namespace
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "500m"
+        memory: "512Mi"
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      max:
+        cpu: "4"
+        memory: "8Gi"

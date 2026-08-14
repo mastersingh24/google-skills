@@ -9,6 +9,9 @@ spec:
     kind: Deployment
     name: example-deployment
   updatePolicy:
+    # WARNING: "Auto" applies recommendations by EVICTING and restarting pods.
+    # Ensure the app handles SIGTERM; VPA requires >= 2 replicas to evict unless
+    # you lower the guard via updatePolicy.minReplicas.
     updateMode: "Auto"
   resourcePolicy:
     containerPolicies:

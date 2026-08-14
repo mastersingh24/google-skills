@@ -1,0 +1,11 @@
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-regional # Replace with your StorageClass name
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: pd-ssd # Replace for Hyperdisk nodes: hyperdisk-balanced / hyperdisk-ml / ...
+  replication-type: regional-pd # Replicate across 2 zones (pd-* types only)
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true # Always enable for production

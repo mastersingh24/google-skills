@@ -28,17 +28,12 @@ namespace isolation, RBAC planning, resource quotas, and network segmentation.
 
 ## Multi-Tenancy Models
 
-| Model                         | Isolation    | Complexity | Cost           |
-| ----------------------------- | ------------ | ---------- | -------------- |
-| **Namespace-per-team**        | Soft (RBAC + | Low        | Lowest (shared |
-:                               : Network      :            : cluster)       :
-:                               : Policy)      :            :                :
-| **Namespace-per-environment** | Soft         | Low        | Low            |
-| **Node pool-per-team**        | Medium       | Medium     | Medium         |
-:                               : (dedicated   :            :                :
-:                               : compute)     :            :                :
-| **Cluster-per-team**          | Hard (full   | High       | Highest        |
-:                               : isolation)   :            :                :
+| Model                         | Isolation                     | Complexity | Cost                     |
+| ----------------------------- | ----------------------------- | ---------- | ------------------------ |
+| **Namespace-per-team**        | Soft (RBAC + Network Policy)  | Low        | Lowest (shared cluster)  |
+| **Namespace-per-environment** | Soft                          | Low        | Low                      |
+| **Node pool-per-team**        | Medium (dedicated compute)    | Medium     | Medium                   |
+| **Cluster-per-team**          | Hard (full isolation)         | High       | Highest                  |
 
 > **Golden path recommendation**: Start with namespace-per-team for cost
 > efficiency. Escalate to stronger isolation only when compliance requires it.
@@ -59,32 +54,19 @@ kubectl label namespace team-b team=b
 **Principle**: Grant minimal permissions per namespace. Never bind to
 `system:authenticated`.
 
-```yaml
-# Namespace-scoped role for a team
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: team-a-developer
-  namespace: team-a
-rules:
-- apiGroups: ["", "apps", "batch"]
-  resources: ["pods", "deployments", "services", "configmaps", "jobs"]
-  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: team-a-developers
-  namespace: team-a
-subjects:
-- kind: Group
-  name: "team-a@example.com"  # Google Group
-  apiGroup: rbac.authorization.k8s.io
-roleRef:
-  kind: Role
-  name: team-a-developer
-  apiGroup: rbac.authorization.k8s.io
+Apply the namespace-scoped Role + RoleBinding template in
+`assets/team-role-binding.yaml` (edit the `# Replace ...` placeholders —
+namespace, role name, and the Google Group subject — first):
+
+```bash
+kubectl apply -f assets/team-role-binding.yaml
 ```
+
+> [!IMPORTANT] **Google Groups prerequisite**: Google Group subjects only work
+> if the cluster was created or updated with
+> `--security-group=gke-security-groups@<DOMAIN>` and the target group (e.g.,
+> `team-a@example.com`) is nested under `gke-security-groups@<DOMAIN>`.
+> Without this, group bindings silently match nothing.
 
 **RBAC best practices:** Use Google Groups for subject bindings. Prefer
 namespace-scoped Roles over ClusterRoles. See the `gke-platform-security` skill
@@ -92,83 +74,42 @@ for full RBAC hardening guidance.
 
 ### 3. Resource Quotas
 
-Prevent any single team from consuming all cluster resources:
+Prevent any single team from consuming all cluster resources. Use the
+template in `assets/team-resource-quota.yaml` (set the namespace and adjust
+the `hard` limits to the team's capacity plan):
 
-```yaml
-apiVersion: v1
-kind: ResourceQuota
-metadata:
-  name: team-a-quota
-  namespace: team-a
-spec:
-  hard:
-    requests.cpu: "10"
-    requests.memory: "20Gi"
-    limits.cpu: "20"
-    limits.memory: "40Gi"
-    pods: "50"
-    services: "10"
-    persistentvolumeclaims: "10"
+```bash
+kubectl apply -f assets/team-resource-quota.yaml
 ```
 
 ### 4. LimitRanges
 
-Set default and maximum resource constraints per container:
+Set default and maximum resource constraints per container. Use the template
+in `assets/team-limit-range.yaml` (set the namespace; it ships with explicit
+`default` and `defaultRequest` values):
 
-```yaml
-apiVersion: v1
-kind: LimitRange
-metadata:
-  name: team-a-limits
-  namespace: team-a
-spec:
-  limits:
-  - type: Container
-    default:
-      cpu: "500m"
-      memory: "512Mi"
-    defaultRequest:
-      cpu: "100m"
-      memory: "128Mi"
-    max:
-      cpu: "4"
-      memory: "8Gi"
+```bash
+kubectl apply -f assets/team-limit-range.yaml
 ```
 
-> [!IMPORTANT] **Mandatory Defaults**: When defining `min` or `max` limits in a
-> `LimitRange`, you **must** also define corresponding `default` and
-> `defaultRequest` values. If you set a `min` or `max` without defaults, any pod
-> deployed without explicit resource requests/limits will be rejected by the
-> admission controller.
+> [!IMPORTANT] **Defaults interact with min/max**: If only `max` is set, the
+> `max` value is also applied as the default limit, so pods without explicit
+> resources are still admitted (at the maximum — usually not what you want).
+> The rejection risk is with `min`: a pod that ends up without requests/limits
+> satisfying `min` (because no `default`/`defaultRequest` fills them in) is
+> rejected by the admission controller. Always set explicit `default` and
+> `defaultRequest` values, as in the template.
 
 ### 5. Network Isolation
 
 Apply default-deny per namespace (see the `gke-workload-security` skill), then
-allow intra-team traffic:
+allow intra-team traffic with the template in
+`assets/allow-same-namespace-netpol.yaml` (allows same-namespace pods to talk,
+plus DNS egress to `kube-dns` over **both UDP and TCP** port 53 — TCP is used
+for fallback and large responses):
 
-```yaml
-# Allow same-namespace pods to talk + DNS
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-same-namespace
-  namespace: team-a
-spec:
-  podSelector: {}
-  ingress:
-  - from:
-    - podSelector: {}
-  egress:
-  - to:
-    - podSelector: {}
-  - to:  # Allow DNS
-    - namespaceSelector: {}
-      podSelector:
-        matchLabels:
-          k8s-app: kube-dns
-    ports:
-    - protocol: UDP
-      port: 53
+```bash
+kubectl apply -f assets/allow-same-namespace-netpol.yaml
 ```
 
 ## Cost Allocation

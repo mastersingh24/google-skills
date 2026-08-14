@@ -1,0 +1,22 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gcs-reader # Replace with your Pod name
+  annotations:
+    gke-gcsfuse/volumes: "true" # Required to inject the GCS FUSE sidecar
+spec:
+  containers:
+    - name: reader
+      image: busybox # Replace with your image
+      command: ["ls", "/data"]
+      volumeMounts:
+        - name: gcs-bucket
+          mountPath: /data
+  volumes:
+    - name: gcs-bucket
+      csi:
+        driver: gcsfuse.csi.storage.gke.io
+        readOnly: true
+        volumeAttributes:
+          bucketName: my-bucket # Replace with your GCS bucket name

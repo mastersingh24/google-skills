@@ -43,18 +43,14 @@ for all new clusters.
 
 ## Mode Selection
 
-| Criteria           | Autopilot (Golden Path)   | Standard                  |
-| ------------------ | ------------------------- | ------------------------- |
-| Node management    | Google-managed            | Self-managed              |
-| Pricing            | Pay per pod resource      | Pay per node (VM)         |
-:                    : request                   :                           :
-| Node customization | Via ComputeClasses        | Full control              |
-| DaemonSets         | Allowed (with             | Full control              |
-:                    : restrictions)             :                           :
-| GPU/TPU            | Supported via             | Supported via node pools  |
-:                    : ComputeClasses            :                           :
-| Best for           | Most production workloads | Kernel tuning, custom OS, |
-:                    :                           : privileged workloads      :
+| Criteria           | Autopilot (Golden Path)      | Standard                                       |
+| ------------------ | ---------------------------- | ---------------------------------------------- |
+| Node management    | Google-managed               | Self-managed                                   |
+| Pricing            | Pay per pod resource request | Pay per node (VM)                              |
+| Node customization | Via ComputeClasses           | Full control                                   |
+| DaemonSets         | Allowed (with restrictions)  | Full control                                   |
+| GPU/TPU            | Supported via ComputeClasses | Supported via node pools                       |
+| Best for           | Most production workloads    | Kernel tuning, custom OS, privileged workloads |
 
 > **Rule**: Default to Autopilot unless the customer has a specific requirement
 > that Autopilot cannot satisfy.
@@ -78,7 +74,10 @@ practices:
     (`--enable-shielded-nodes`, `--enable-secure-boot`) against rootkits and
     bootkits.
 5.  **Least Privilege (RBAC)**: Institute strict Role-Based Access Control
-    limits (`scoped-rbs-bindings`).
+    limits; disallow insecure `system:authenticated` /
+    `system:unauthenticated` group bindings
+    (`--no-enable-insecure-binding-system-authenticated
+    --no-enable-insecure-binding-system-unauthenticated`).
 
 ### Cost Optimization
 
@@ -102,235 +101,23 @@ practices:
 
 ## Templates
 
-### 1. Golden Path Autopilot (Production)
+Full `gcloud` commands and MCP `create_cluster` JSON payloads for every
+template live in
+[`references/cluster-templates.md`](references/cluster-templates.md). Read the
+linked template before presenting a configuration to the user.
 
-This is the default. All settings match
-`../gke-golden-path/assets/golden-path-autopilot.yaml`.
-
-**Via gcloud:**
-
-```bash
-gcloud container clusters create-auto <CLUSTER_NAME> \
-  --region <REGION> \
-  --project <PROJECT_ID> \
-  --release-channel regular \
-  --enable-private-nodes \
-  --enable-master-authorized-networks \
-  --enable-dns-access \
-  --enable-secret-manager \
-  --secret-manager-rotation-interval=120s \
-  --scoped-rbs-bindings \
-  --monitoring=SYSTEM,API_SERVER,SCHEDULER,CONTROLLER_MANAGER,STORAGE,POD,DEPLOYMENT,STATEFULSET,DAEMONSET,HPA,CADVISOR,KUBELET,DCGM \
-  --quiet
-```
-
-**Via MCP (`create_cluster`):**
-
-```json
-{
-  "parent": "projects/<PROJECT_ID>/locations/<REGION>",
-  "cluster": {
-    "name": "<CLUSTER_NAME>",
-    "autopilot": { "enabled": true },
-    "privateClusterConfig": { "enablePrivateNodes": true },
-    "masterAuthorizedNetworksConfig": {
-      "privateEndpointEnforcementEnabled": true
-    },
-    "releaseChannel": { "channel": "REGULAR" },
-    "secretManagerConfig": {
-      "enabled": true,
-      "rotationConfig": { "enabled": true, "rotationInterval": "120s" }
-    },
-    "rbacBindingConfig": {
-      "enableInsecureBindingSystemAuthenticated": false,
-      "enableInsecureBindingSystemUnauthenticated": false
-    }
-  }
-}
-```
-
-### 2. Autopilot Dev/Test
-
-Relaxes some golden path defaults for cost savings and easier access in
-non-production.
-
-**Via gcloud:**
-
-```bash
-gcloud container clusters create-auto <CLUSTER_NAME> \
-  --region <REGION> \
-  --project <PROJECT_ID> \
-  --release-channel rapid \
-  --quiet
-```
-
-**Via MCP (`create_cluster`):**
-
-```json
-{
-  "parent": "projects/<PROJECT_ID>/locations/<REGION>",
-  "cluster": {
-    "name": "<CLUSTER_NAME>",
-    "autopilot": { "enabled": true },
-    "releaseChannel": { "channel": "RAPID" }
-  }
-}
-```
-
-> **Warning**: This does not apply golden path security hardening. Suitable for
-> dev/test only.
-
-### 3. Standard Regional (High Availability / Custom Requirements)
-
-Best when Autopilot cannot be used (e.g., custom kernel tuning, specific node OS
-requirements). Creates 3 nodes across zones by default.
-
-**Via gcloud:**
-
-```bash
-gcloud container clusters create <CLUSTER_NAME> \
-  --region <REGION> \
-  --project <PROJECT_ID> \
-  --num-nodes 3 \
-  --machine-type e2-standard-4 \
-  --disk-type pd-balanced \
-  --enable-autoscaling --min-nodes 1 --max-nodes 10 \
-  --enable-shielded-nodes --enable-secure-boot \
-  --workload-pool=<PROJECT_ID>.svc.id.goog \
-  --enable-private-nodes \
-  --enable-master-authorized-networks \
-  --enable-vertical-pod-autoscaling \
-  --enable-dataplane-v2 \
-  --release-channel regular \
-  --quiet
-```
-
-**Via MCP (`create_cluster`):**
-
-```json
-{
-  "parent": "projects/<PROJECT_ID>/locations/<REGION>",
-  "cluster": {
-    "name": "<CLUSTER_NAME>",
-    "initialNodeCount": 3,
-    "nodeConfig": {
-      "machineType": "e2-standard-4",
-      "diskType": "pd-balanced",
-      "diskSizeGb": 100,
-      "oauthScopes": ["https://www.googleapis.com/auth/cloud-platform"],
-      "shieldedInstanceConfig": {
-        "enableSecureBoot": true,
-        "enableIntegrityMonitoring": true
-      },
-      "workloadMetadataConfig": {
-        "mode": "GKE_METADATA"
-      }
-    },
-    "privateClusterConfig": { "enablePrivateNodes": true },
-    "releaseChannel": { "channel": "REGULAR" },
-    "workloadIdentityConfig": {
-      "workloadPool": "<PROJECT_ID>.svc.id.goog"
-    }
-  }
-}
-```
-
-### 4. GPU Inference & AI Workloads (L4 / ComputeClass)
-
-Best for: AI/ML Inference, small model serving. Can be provisioned via
-Autopilot + ComputeClass or via Standard node pool with `g2-standard-4`
-(`nvidia-l4`). *Note: Requires `g2-standard-4` quota.*
-
-**Autopilot ComputeClass / GIQ approach:**
-
-```bash
-# 1. Create golden path cluster (same as template 1)
-gcloud container clusters create-auto <CLUSTER_NAME> \
-  --region <REGION> --project <PROJECT_ID> \
-  --enable-private-nodes --enable-master-authorized-networks \
-  --enable-dns-access --enable-secret-manager --scoped-rbs-bindings \
-  --quiet
-
-# 2. Apply GPU ComputeClass (see gke-compute-classes.md)
-kubectl apply -f gpu-compute-class.yaml
-
-# 3. Or use GIQ for inference (see gke-inference.md)
-gcloud container ai profiles manifests create \
-  --model=gemma-2-9b-it --model-server=vllm --accelerator-type=nvidia-l4 --quiet > inference.yaml
-kubectl apply -f inference.yaml
-```
-
-**Standard Node Pool approach via MCP (`create_cluster`):**
-
-```json
-{
-  "parent": "projects/<PROJECT_ID>/locations/<REGION>",
-  "cluster": {
-    "name": "<CLUSTER_NAME>",
-    "initialNodeCount": 1,
-    "nodeConfig": {
-      "machineType": "g2-standard-4",
-      "accelerators": [
-        {
-          "acceleratorCount": "1",
-          "acceleratorType": "nvidia-l4"
-        }
-      ],
-      "diskSizeGb": 100,
-      "oauthScopes": ["https://www.googleapis.com/auth/cloud-platform"]
-    }
-  }
-}
-```
-
-### 5. AI Hypercompute (A3 HighGPU / Large Model Serving)
-
-Best for: Large-scale LLM / AI model training and hypercompute inference. *Note:
-High hourly cost and strict quota requirements (`a3-highgpu-8g` /
-`nvidia-h100-80gb-hbm3`).*
-
-**Via gcloud:**
-
-```bash
-gcloud container clusters create <CLUSTER_NAME> \
-  --region <REGION> \
-  --project <PROJECT_ID> \
-  --num-nodes 1 \
-  --machine-type a3-highgpu-8g \
-  --accelerator type=nvidia-h100-80gb-hbm3,count=8 \
-  --disk-size 200 \
-  --scopes https://www.googleapis.com/auth/cloud-platform \
-  --workload-pool=<PROJECT_ID>.svc.id.goog \
-  --release-channel regular \
-  --quiet
-```
-
-**Via MCP (`create_cluster`):**
-
-```json
-{
-  "parent": "projects/<PROJECT_ID>/locations/<REGION>",
-  "cluster": {
-    "name": "<CLUSTER_NAME>",
-    "initialNodeCount": 1,
-    "nodeConfig": {
-      "machineType": "a3-highgpu-8g",
-      "accelerators": [
-        {
-          "acceleratorCount": "8",
-          "acceleratorType": "nvidia-h100-80gb-hbm3"
-        }
-      ],
-      "diskSizeGb": 200,
-      "oauthScopes": ["https://www.googleapis.com/auth/cloud-platform"]
-    }
-  }
-}
-```
+| # | Template | Best for | Key notes |
+|---|----------|----------|-----------|
+| 1 | [Golden Path Autopilot (Production)](references/cluster-templates.md#1-golden-path-autopilot-production) | Default for all new clusters | Private nodes, Secret Manager rotation, hardened RBAC; matches `../gke-golden-path/assets/golden-path-autopilot.yaml` |
+| 2 | [Autopilot Dev/Test](references/cluster-templates.md#2-autopilot-devtest) | Non-production, cost savings | Rapid channel; **no golden path security hardening** |
+| 3 | [Standard Regional (HA / Custom)](references/cluster-templates.md#3-standard-regional-high-availability--custom-requirements) | Kernel tuning, custom node OS | `--num-nodes` is **per zone** (3 zones by default); Shielded nodes, Workload Identity, Dataplane V2 |
+| 4 | [GPU Inference & AI (L4 / ComputeClass)](references/cluster-templates.md#4-gpu-inference--ai-workloads-l4--computeclass) | AI/ML inference, small model serving | Autopilot + ComputeClass/GIQ, or Standard `g2-standard-4`; requires L4/G2 quota |
+| 5 | [AI Hypercompute (A3 HighGPU)](references/cluster-templates.md#5-ai-hypercompute-a3-highgpu--large-model-serving) | Large-scale LLM training/serving | **Zonal** cluster; 8x H100 per node, very high cost, dedicated quota/reservation |
 
 ## Instructions
 
--   **ALWAYS** ask for `project_id` if not in context.
+-   **RESOLVE** `project_id` from conversation context or `gcloud config
+    get-value project` first; ask the user only if it cannot be resolved.
 -   **ALWAYS** ask for `region` (or location).
 -   **ALWAYS** ask for a unique `cluster_name`.
 -   **DEFAULT** to golden path Autopilot unless customer specifies otherwise or

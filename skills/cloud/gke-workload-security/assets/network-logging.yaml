@@ -1,0 +1,17 @@
+---
+# Requires GKE Dataplane V2. The resource must be named "default".
+# With delegate: false, all matching connections are logged cluster-wide.
+# With delegate: true, a connection is logged only if the matching
+# NetworkPolicy is annotated with policy.network.gke.io/enable-logging: "true".
+apiVersion: networking.gke.io/v1alpha1
+kind: NetworkLogging
+metadata:
+  name: default
+spec:
+  cluster:
+    allow:
+      log: true
+      delegate: false
+    deny:
+      log: true
+      delegate: false

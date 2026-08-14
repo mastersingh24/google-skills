@@ -1,0 +1,22 @@
+---
+apiVersion: jobset.x-k8s.io/v1alpha2
+kind: JobSet
+metadata:
+  name: training-job # Replace with your JobSet name
+spec:
+  replicatedJobs:
+    - name: workers
+      replicas: 4 # Replace with worker job count
+      template:
+        spec:
+          parallelism: 1
+          completions: 1
+          template:
+            spec:
+              containers:
+                - name: worker
+                  image: my-image # Replace with your worker image
+                  resources:
+                    requests:
+                      cpu: "4"
+                      memory: "8Gi"

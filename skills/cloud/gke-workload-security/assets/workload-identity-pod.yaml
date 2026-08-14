@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: workload-identity-test
-  namespace: workload-identity-test-ns
+  namespace: <namespace> # Replace with your namespace
 spec:
   serviceAccountName: <ksa-name> # Replace with your KSA name
   automountServiceAccountToken: false
@@ -16,13 +16,13 @@ spec:
       livenessProbe:
         exec:
           command:
-            - true
+            - "true"
         initialDelaySeconds: 5
         periodSeconds: 5
       readinessProbe:
         exec:
           command:
-            - true
+            - "true"
         initialDelaySeconds: 5
         periodSeconds: 5
 

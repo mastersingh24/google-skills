@@ -57,10 +57,12 @@ repo to install.
   -   [**GKE Golden Path Configuration**](./skills/cloud/gke-golden-path)
   -   [**GKE Multi-Tenancy**](./skills/cloud/gke-multitenancy)
   -   [**GKE Networking**](./skills/cloud/gke-networking)
+  -   [**GKE Production Readiness**](./skills/cloud/gke-productionize)
   -   [**GKE Reliability**](./skills/cloud/gke-reliability)
+  -   [**GKE Service Networking**](./skills/cloud/gke-service-networking)
   -   [**GKE Storage**](./skills/cloud/gke-storage)
   -   [**GKE Upgrades & Maintenance**](./skills/cloud/gke-upgrades)
-  -   [**GKE Workload Scaling**](./skills/cloud/gke-scaling)
+  -   [**GKE Workload Scaling**](./skills/cloud/gke-workload-scaling)
   -   [**Google Cloud global external Application Load Balancer Configuration Skill**](./skills/cloud/google-cloud-global-frontend-configuration)
   -   [**Google Cloud Networking Observability Expert**](./skills/cloud/google-cloud-networking-observability)
   -   [**Google Cloud Storage Basics**](./skills/cloud/google-cloud-storage-basics)
@@ -88,7 +90,8 @@ repo to install.
   -   [**Google Cloud Well-Architected Framework skill for the Security pillar**](./skills/cloud/google-cloud-waf-security)
   -   [**Google Cloud Well-Architected Framework skill for the Sustainability pillar**](./skills/cloud/google-cloud-waf-sustainability)
 - **Security and identity**
-  -   [**GKE Security**](./skills/cloud/gke-security)
+  -   [**GKE Platform Security**](./skills/cloud/gke-platform-security)
+  -   [**GKE Workload Security**](./skills/cloud/gke-workload-security)
   -   [**IAM Recommendations Retrieval**](./skills/cloud/iam-recommendations-fetcher)
   -   [**SecOps Detection Coverage Skill**](./skills/cloud/detection-engineering-coverage-evaluation)
 - **Web and app hosting**

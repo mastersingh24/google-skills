@@ -1,21 +1,31 @@
 #!/bin/bash
+# Audits platform-level GKE security settings (Workload Identity, Network
+# Policy, Shielded Nodes, Binary Authorization, private nodes). These are
+# cluster-level controls that overlap with the gke-platform-security skill
+# by design: the audit establishes the platform baseline that workload-level
+# hardening builds on.
 set -e
 set -o pipefail
 
 CLUSTER_NAME="${1}"
-REGION="${2}"
+LOCATION="${2}"
 PROJECT_ID="${3}"
 
-if [[ -z "${CLUSTER_NAME}" ]] || [[ -z "${REGION}" ]] || [[ -z "${PROJECT_ID}" ]]; then
-    echo "Usage: ${0} <cluster-name> <region> <project-id>"
+if [[ -z "${CLUSTER_NAME}" ]] || [[ -z "${LOCATION}" ]] || [[ -z "${PROJECT_ID}" ]]; then
+    echo "Usage: ${0} <cluster-name> <location> <project-id>"
     exit 1
 fi
 
-echo "Auditing Cluster: ${CLUSTER_NAME} in ${REGION} (Project: ${PROJECT_ID})"
+if ! command -v jq > /dev/null 2>&1; then
+    echo "Error: jq is required but not installed."
+    exit 1
+fi
+
+echo "Auditing Cluster: ${CLUSTER_NAME} in ${LOCATION} (Project: ${PROJECT_ID})"
 echo "---------------------------------------------------"
 
-# Get Cluster Details
-CLUSTER_JSON=$(gcloud container clusters describe "${CLUSTER_NAME}" --region "${REGION}" --project "${PROJECT_ID}" --format=json)
+# Get Cluster Details (--location works for both regional and zonal clusters)
+CLUSTER_JSON=$(gcloud container clusters describe "${CLUSTER_NAME}" --location "${LOCATION}" --project "${PROJECT_ID}" --format=json)
 
 # Extract all configurations in one pass for performance
 # Output format: TSV (Tab Separated Values)

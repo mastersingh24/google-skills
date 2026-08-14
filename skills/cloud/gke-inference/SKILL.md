@@ -18,6 +18,9 @@ Inference Quickstart (GIQ) and best practices for LLM serving.
 > `get_k8s_rollout_status`, `describe_k8s_resource`, `list_k8s_events`.
 > **CLI-only:** `gcloud container ai profiles *`
 
+Deployable manifest templates live in `assets/` — edit the
+`# Replace ...` placeholders before applying.
+
 ## When to Use
 
 -   Deploy an AI model (Llama, Gemma, Mistral, etc.) to GKE
@@ -76,7 +79,28 @@ gcloud container ai profiles manifests create \
   --target-ntpot-milliseconds=50 --quiet > inference.yaml
 ```
 
-### 3. Review and Deploy
+### 3. Cost Guardrail: Verify Quota and Confirm
+
+Before deploying, check quota and confirm cost with the user:
+
+```bash
+# Check accelerator quota in the target region
+gcloud compute regions describe <REGION> --flatten="quotas" \
+  --format="table(quotas.metric,quotas.usage,quotas.limit)" | grep -i gpu
+```
+
+-   State the cost class of the chosen accelerator (see the table below): L4
+    is low-cost; A100 is high; H100/H200 and large TPU slices are the most
+    expensive tiers.
+-   **Get explicit user confirmation before provisioning H100/TPU-class
+    capacity** — these can cost tens of dollars per accelerator-hour.
+-   Tear down when done so idle accelerators stop billing:
+
+```bash
+kubectl delete -f inference.yaml   # Autopilot reclaims the GPU nodes
+```
+
+### 4. Review and Deploy
 
 ```bash
 # Review for placeholders (HF tokens, PVCs)
@@ -96,79 +120,51 @@ kubectl logs -f <POD_NAME>
 ## GPU ComputeClass for Inference
 
 For Autopilot clusters, create a ComputeClass to target GPU nodes:
+`assets/computeclass-l4.yaml` (G2 machine family with one `nvidia-l4` GPU
+per node). Workloads select it with a nodeSelector:
 
 ```yaml
-apiVersion: cloud.google.com/v1
-kind: ComputeClass
-metadata:
-  name: l4-inference
-spec:
-  priorities:
-  - machineFamily: g2
-    gpu:
-      type: nvidia-l4
-      count: 1
-    minCores: 4
-    minMemoryGb: 16
+nodeSelector:
+  cloud.google.com/compute-class: l4-inference
 ```
 
 ## Accelerator Selection Guide
 
-| Accelerator         | Best For                 | Memory      | Relative Cost |
-| ------------------- | ------------------------ | ----------- | ------------- |
-| NVIDIA T4           | Budget inference,        | 16 GB       | Lowest        |
-:                     : lightweight legacy       :             :               :
-:                     : models                   :             :               :
-| NVIDIA L4 (G2)      | Small-medium model       | 24 GB       | Low           |
-:                     : inference, video,        :             :               :
-:                     : graphics                 :             :               :
-| NVIDIA RTX PRO 6000 | Multimodal AI,           | 96 GB       | Medium        |
-: (G4)                : high-fidelity 3D,        :             :               :
-:                     : fine-tuning              :             :               :
-| Cloud TPU v5e       | Cost-effective           | Varies      | Medium        |
-:                     : transformer inference    :             :               :
-| Cloud TPU v5p       | High-performance         | Varies      | High          |
-:                     : training                 :             :               :
-| Cloud TPU v6e       | High-efficiency next-gen | 32 GB/chip  | Medium-High   |
-: (Trillium)          : training & serving       :             :               :
-| Cloud TPU v7x       | Ultra-scale inference &  | 192 GB/chip | High          |
-: (Ironwood)          : agentic workflows        :             :               :
-| NVIDIA A100         | Large model inference,   | 40/80 GB    | High          |
-:                     : enterprise ML            :             :               :
-| NVIDIA H100 / H200  | Frontier model training, | 80/141 GB   | Highest       |
-:                     : high throughput          :             :               :
-| NVIDIA B200 (A4)    | Blackwell-scale          | 192 GB      | Highest       |
-:                     : training, FP4 precision  :             :               :
-| NVIDIA GB200 (A4X)  | Rack-scale AI (Grace     | Massive     | Highest       |
-:                     : Blackwell Superchip)     :             :               :
+| Accelerator              | Best For                                    | Memory      | Relative Cost |
+| ------------------------ | ------------------------------------------- | ----------- | ------------- |
+| NVIDIA T4                | Budget inference, lightweight legacy models | 16 GB       | Lowest        |
+| NVIDIA L4 (G2)           | Small-medium model inference, video         | 24 GB       | Low           |
+| NVIDIA RTX PRO 6000 (G4) | Multimodal AI, high-fidelity 3D             | 96 GB       | Medium        |
+| Cloud TPU v5e            | Cost-effective transformer inference        | Varies      | Medium        |
+| Cloud TPU v6e (Trillium) | High-efficiency serving                     | 32 GB/chip  | Medium-High   |
+| Cloud TPU v7x (Ironwood) | Ultra-scale inference & agentic workflows   | 192 GB/chip | High          |
+| NVIDIA A100              | Large model inference, enterprise ML        | 40/80 GB    | High          |
+| NVIDIA H100 / H200       | High-end, high-throughput LLM serving       | 80/141 GB   | Highest       |
+
+> Training-focused hardware (TPU v5p, H100/B200/GB200 training clusters) is
+> covered in the `gke-batch-hpc` skill.
 
 ## Autoscaling LLM Inference
 
 ### GPU-based autoscaling
 
-Use custom metrics for GPU utilization:
+Scale on DCGM GPU utilization exported to Managed Prometheus.
+**Prerequisites**: DCGM metrics enabled (golden path default) and the Custom
+Metrics Stackdriver Adapter installed in the cluster — the HPA cannot see
+Prometheus metrics without this pipeline.
+
+Template: `assets/hpa-gpu-dcgm.yaml` — HPA scaling a model server Deployment
+on the external metric:
 
 ```yaml
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: llm-hpa
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: llm-server
-  minReplicas: 1
-  maxReplicas: 10
-  metrics:
-  - type: Pods
-    pods:
-      metric:
-        name: gpu_duty_cycle
-      target:
-        type: AverageValue
-        averageValue: "80"
+name: prometheus.googleapis.com|DCGM_FI_DEV_GPU_UTIL|gauge
 ```
+
+For latency-sensitive LLM serving, model server metrics are often better
+signals than GPU utilization — e.g. scale on vLLM's
+`vllm:num_requests_waiting` (queue depth) exported via Managed Prometheus,
+using the same external-metric form
+(`prometheus.googleapis.com|vllm:num_requests_waiting|gauge`).
 
 ### Best practices for inference autoscaling
 
@@ -180,6 +176,30 @@ spec:
     stabilization windows
 4.  **Consider queue depth**: Scale on pending requests rather than pure GPU
     utilization for latency-sensitive workloads
+
+## GKE Inference Gateway
+
+For multi-replica or multi-model LLM serving, prefer GKE Inference Gateway
+over a plain Service + HPA. It extends the Gateway API with inference-aware
+routing:
+
+-   **InferencePool**: a Gateway API extension resource that groups model
+    server pods as a routable backend (replaces the plain Service backendRef).
+-   **Model-aware load balancing**: routes each request based on live model
+    server metrics — request queue depth and KV-cache utilization — instead of
+    round-robin, which cuts tail latency when request costs vary (long vs.
+    short prompts).
+-   **Model-based routing and priority**: route by model name, serve multiple
+    LoRA adapters from shared base-model pods, and prioritize
+    latency-critical traffic over batch traffic.
+
+Template: `assets/inferencepool.yaml` — InferencePool selecting the model
+server pods on their serving port.
+
+Reference the InferencePool from an HTTPRoute `backendRefs` on a GKE Gateway.
+Plain Service + HPA remains fine for a single small model with uniform
+request sizes. GKE Inference Quickstart manifests can include InferencePool
+and routing objects — review the generated YAML before deploying.
 
 ## Optimization Tips
 
@@ -194,15 +214,9 @@ spec:
 
 ## Troubleshooting
 
-| Issue              | Cause                    | Fix                         |
-| ------------------ | ------------------------ | --------------------------- |
-| Invalid            | Unsupported tuple        | Re-run `gcloud container ai |
-: model/accelerator  :                          : profiles list               :
-: combination        :                          : --model=<MODEL>`            :
-| GPU quota exceeded | Regional quota limit     | Request quota increase or   |
-:                    :                          : try a different region      :
-| OOM on GPU         | Model too large for      | Use larger GPU, enable      |
-:                    : accelerator              : quantization, or use tensor :
-:                    :                          : parallelism                 :
-| Slow cold start    | Large model loading from | Use local SSD for model     |
-:                    : registry                 : caching; pre-pull images    :
+| Issue                                 | Cause                             | Fix                                                        |
+| ------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
+| Invalid model/accelerator combination | Unsupported tuple                 | Re-run `gcloud container ai profiles list --model=<MODEL>` |
+| GPU quota exceeded                    | Regional quota limit              | Request quota increase or try a different region           |
+| OOM on GPU                            | Model too large for accelerator   | Use larger GPU, enable quantization, or tensor parallelism |
+| Slow cold start                       | Large model loading from registry | Use local SSD for model caching; pre-pull images           |

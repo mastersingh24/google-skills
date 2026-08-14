@@ -1,0 +1,11 @@
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: llm-pool # Replace with your InferencePool name
+spec:
+  targetPorts:
+    - number: 8000 # Replace with your model server port
+  selector:
+    matchLabels:
+      app: llm-server # Replace with your model server pod labels

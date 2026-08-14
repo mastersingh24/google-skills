@@ -4,8 +4,9 @@ description: >-
   Provides GKE golden path configuration defaults, production readiness
   checklists, and cluster default patterns. Use when designing GKE clusters,
   verifying GKE production readiness, or checking configurations against
-  GKE defaults. Don't use for setting up node autoscaling specifically (use
-  gke-scaling instead).
+  GKE defaults. Don't use for setting up autoscaling specifically (use
+  gke-cluster-autoscaler for node autoscaling or gke-workload-scaling for
+  workload autoscaling instead).
 metadata:
   category: Containers
 ---
@@ -81,17 +82,22 @@ Setting                                  | Default                             |
 ---------------------------------------- | ----------------------------------- | -----------
 `dnsEndpointConfig.allowExternalTraffic` | `true`                              | Restrict if cluster only accessed from within VPC
 `autoIpamConfig` / `createSubnetwork`    | `true` / `true`                     | Customer has pre-existing VPC/subnets
-`maxPodsPerNode`                         | `48`                                | `110` for high pod-density (costs more CIDR space)
+`maxPodsPerNode`                         | `48` (this golden path's choice)    | Halves per-node IP consumption (/25 instead of /24). Not a GKE default (Standard defaults to `110`, Autopilot to `32`); raise for high pod-density at the cost of more CIDR space
 `subnetwork`                             | auto-created                        | Customer brings existing subnets
-Maintenance exclusion windows            | configured (NO_MINOR_UPGRADES, 1yr) | Customer-specific scheduling
+Release channel + maintenance windows    | `REGULAR` channel with a recurring maintenance window | Add targeted maintenance exclusions (keep under ~6 months) only for critical freezes — see the `gke-upgrades` skill
 `nodeConfig.bootDisk.diskType`           | `pd-balanced`                       | `pd-ssd` for I/O-intensive, `pd-standard` for cost
-`nodeConfig.machineType`                 | `ek-standard-8` (Autopilot)         | Varies by workload; use ComputeClasses
+
+> **Note**: Autopilot selects node machine types automatically (e.g.,
+> `ek-standard-8` may appear in describe output); the machine type is not
+> customer-configurable in Autopilot. Steer workload placement via
+> ComputeClasses instead.
 
 ## Guardrails
 
 -   Do not request or output secrets (tokens, keys, service account JSON).
--   Discover project/cluster context via MCP tools or `gcloud config get-value
-    project` — don't ask users to paste project IDs.
+-   Resolve project/cluster context from the conversation, MCP tools, or
+    `gcloud config get-value project`; ask the user only if it cannot be
+    resolved.
 -   For Day-0 decisions, always ask clarifying questions before proceeding.
 -   For Day-1 features, propose golden path defaults with trade-offs and let the
     customer confirm.

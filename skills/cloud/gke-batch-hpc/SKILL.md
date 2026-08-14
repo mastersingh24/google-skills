@@ -2,9 +2,11 @@
 name: gke-batch-hpc
 description: >-
   Runs batch and HPC workloads on GKE, utilizing job queues and parallel
-  processing. Use when running GKE batch jobs, configuring GKE HPC, or setting
-  up GKE job queues. Don't use for standard web application deployments (use
-  gke-app-onboarding instead).
+  processing. Use when running GKE batch jobs, configuring GKE HPC, setting
+  up GKE job queues with Kueue, orchestrating multi-job workloads with JobSet,
+  running MPI jobs, or provisioning GPU/TPU training capacity with Dynamic
+  Workload Scheduler (DWS) flex-start. Don't use for standard web application
+  deployments (use gke-app-onboarding instead).
 metadata:
   category: Containers
 ---
@@ -18,6 +20,9 @@ This reference covers running batch processing and high-performance computing
 > `describe_k8s_resource`, `get_k8s_logs`, `delete_k8s_resource`,
 > `list_k8s_events`
 
+Deployable manifest templates live in `assets/` — edit the
+`# Replace ...` placeholders before applying.
+
 ## When to Use
 
 -   Running batch data processing pipelines
@@ -30,54 +35,15 @@ This reference covers running batch processing and high-performance computing
 
 ### Kubernetes Jobs
 
-```yaml
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: batch-job
-spec:
-  parallelism: 10
-  completions: 100
-  backoffLimit: 3
-  template:
-    spec:
-      containers:
-      - name: worker
-        image: <IMAGE>
-        resources:
-          requests:
-            cpu: "1"
-            memory: "2Gi"
-      restartPolicy: Never
-```
+Template: `assets/job.yaml` — parallel Job (`parallelism`, `completions`,
+`backoffLimit`, resource requests, `restartPolicy: Never`).
 
 ### JobSet (for Complex Multi-Job Workflows)
 
 The golden path enables JobSet monitoring (`JOBSET` in monitoringConfig).
 
-```yaml
-apiVersion: jobset.x-k8s.io/v1alpha2
-kind: JobSet
-metadata:
-  name: training-job
-spec:
-  replicatedJobs:
-  - name: workers
-    replicas: 4
-    template:
-      spec:
-        parallelism: 1
-        completions: 1
-        template:
-          spec:
-            containers:
-            - name: worker
-              image: <IMAGE>
-              resources:
-                requests:
-                  cpu: "4"
-                  memory: "8Gi"
-```
+Template: `assets/jobset.yaml` — JobSet with a `replicatedJobs` group of
+worker Jobs.
 
 ### Kueue (Job Queuing)
 
@@ -88,33 +54,17 @@ Kueue manages job scheduling and resource allocation for batch workloads:
 kubectl apply --server-side -f https://github.com/kubernetes-sigs/kueue/releases/latest/download/manifests.yaml
 ```
 
-```yaml
-# Define a ClusterQueue
-apiVersion: kueue.x-k8s.io/v1beta1
-kind: ClusterQueue
-metadata:
-  name: batch-queue
-spec:
-  namespaceSelector: {}
-  resourceGroups:
-  - coveredResources: ["cpu", "memory"]
-    flavors:
-    - name: default
-      resources:
-      - name: "cpu"
-        nominalQuota: 100
-      - name: "memory"
-        nominalQuota: "200Gi"
----
-# Allow a namespace to use the queue
-apiVersion: kueue.x-k8s.io/v1beta1
-kind: LocalQueue
-metadata:
-  name: batch-local
-  namespace: batch-jobs
-spec:
-  clusterQueue: batch-queue
-```
+**Templates:**
+
+-   `assets/kueue-queues.yaml` — ResourceFlavor + ClusterQueue (CPU/memory
+    quotas) + LocalQueue for the workload namespace.
+-   `assets/kueue-job.yaml` — Job submitted to the queue. Jobs must carry the
+    queue-name label to be admitted by Kueue:
+
+    ```yaml
+    # In the Job metadata.labels:
+    kueue.x-k8s.io/queue-name: batch-local
+    ```
 
 ## HPC on GKE
 
@@ -134,53 +84,56 @@ gcloud container node-pools create hpc-pool \
   --quiet
 ```
 
+> **Cost note**: 8 x `c3-standard-44` = 352 vCPUs of on-demand capacity —
+> verify quota and confirm the cost with the user before creating.
+
 ### MPI Workloads
 
 Use the MPI Operator for MPI-based HPC applications:
 
 ```bash
-# Install MPI Operator
-kubectl apply -f https://raw.githubusercontent.com/kubeflow/mpi-operator/master/deploy/v2beta1/mpi-operator.yaml
+# Install MPI Operator (pin to a release tag)
+kubectl apply -f https://raw.githubusercontent.com/kubeflow/mpi-operator/v0.6.0/deploy/v2beta1/mpi-operator.yaml
 ```
 
-```yaml
-apiVersion: kubeflow.org/v2beta1
-kind: MPIJob
-metadata:
-  name: hpc-simulation
-spec:
-  slotsPerWorker: 4
-  mpiReplicaSpecs:
-    Launcher:
-      replicas: 1
-      template:
-        spec:
-          containers:
-          - name: launcher
-            image: <MPI_IMAGE>
-            command: ["mpirun", "-np", "32", "./simulation"]
-            resources:
-              requests:
-                cpu: "1"
-                memory: "2Gi"
-              limits:
-                cpu: "2"
-                memory: "4Gi"
-    Worker:
-      replicas: 8
-      template:
-        spec:
-          containers:
-          - name: worker
-            image: <MPI_IMAGE>
-            resources:
-              requests:
-                cpu: "4"
-                memory: "8Gi"
-              limits:
-                cpu: "8"
-                memory: "16Gi"
+Template: `assets/mpijob.yaml` — MPIJob with one launcher (runs `mpirun`)
+and a worker replica set, `slotsPerWorker` matching worker CPU requests.
+
+## Dynamic Workload Scheduler (GPU/TPU Training Capacity)
+
+For GPU/TPU training jobs, use Dynamic Workload Scheduler (DWS) instead of
+hoping on-demand capacity is available:
+
+-   **Flex-start / queued provisioning**: request accelerator capacity for a
+    bounded duration (up to 7 days). GKE queues the request and provisions
+    **all requested nodes atomically** ("all-or-nothing") once capacity is
+    available, so multi-node training never starts partially. Workloads must
+    tolerate waiting for capacity; pair with Kueue, which integrates with the
+    `ProvisioningRequest` API to hold jobs until nodes exist.
+
+```bash
+# Standard clusters: DWS flex-start node pool
+gcloud container node-pools create dws-gpu-pool \
+  --cluster <CLUSTER_NAME> --region <REGION> \
+  --machine-type g2-standard-24 --accelerator type=nvidia-l4,count=2 \
+  --flex-start --enable-queued-provisioning \
+  --enable-autoscaling --num-nodes 0 --min-nodes 0 --max-nodes 8 \
+  --reservation-affinity none \
+  --quiet
 ```
+
+-   **Calendar mode**: reserve GPU/TPU capacity in advance via Compute Engine
+    future reservations in calendar mode — a fixed 1-90 day window starting at
+    a chosen date; GKE node pools consume the reservation by name.
+-   **Slurm Operator add-on** (**Preview**, GKE 1.35.2-gke.1842000+): managed
+    Slurm-on-GKE operator add-on for teams that want Slurm scheduling
+    semantics on GKE clusters.
+
+**When to use what**: **reservations** for guaranteed, long-lived capacity
+(**DWS calendar mode** for scheduled, time-bounded reservations up to 90
+days); **DWS flex-start** for queued, time-bounded training runs on scarce
+GPUs/TPUs at lower cost than on-demand; **Spot** for the cheapest capacity
+when the job checkpoints and tolerates preemption at any moment.
 
 ## Cost Optimization for Batch/HPC
 
@@ -193,11 +146,8 @@ Spot-with-fallback pattern.
 
 ### Scale-to-Zero
 
-For batch clusters, allow node pools to scale to zero when no jobs are running:
-
--   Autopilot (golden path): Automatic, nodes scale to zero when no pods are
-    scheduled
--   Standard: Set `--min-nodes 0` on batch node pools
+Autopilot (golden path) scales nodes to zero automatically when no pods are
+scheduled; on Standard, set `--min-nodes 0` on batch node pools.
 
 ## Best Practices & Production Guidelines
 
@@ -209,8 +159,9 @@ For batch clusters, allow node pools to scale to zero when no jobs are running:
     VMs/TPUs, advise using **GKE maintenance exclusions** to block automatic
     cluster upgrades/reboots during the active training window to minimize
     unnecessary preemption.
--   **MPI Workloads**: Use the **Kubeflow Training Operator** to orchestrate
-    distributed MPI applications via the `MPIJob` custom resource.
+-   **MPI Workloads**: Use the standalone **Kubeflow MPI Operator** (which
+    owns the `MPIJob` v2beta1 custom resource) to orchestrate distributed MPI
+    applications — not the Kubeflow Training Operator.
 -   **Kueue & JobSet**: Use **Kueue** for multi-tenant job queueing and fair
     sharing; use **JobSet** for multi-component tightly coupled workloads.
 -   **Resilience**: Always set a `backoffLimit` on Jobs, and implement

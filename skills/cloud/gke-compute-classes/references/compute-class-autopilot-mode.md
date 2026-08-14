@@ -8,9 +8,15 @@ converting the cluster. Selection is by ComputeClass.
 
 -   **Classes:** `autopilot` and `autopilot-spot` — **pre-installed** on
     qualifying clusters. Reference by name; do **not** author them.
--   **Requirements:** GKE **1.33.1-gke.1107000+**, **Rapid** channel initially
-    (rolling to other channels). **Excluded:** Extended channel and
-    routes-based-networking clusters.
+-   **Requirements:** GKE **1.33.1-gke.1107000+**. **GA** (announced September
+    2025) on **all qualifying Standard clusters** — initially Rapid channel,
+    since rolled out; per-workload Autopilot on any Standard cluster was
+    highlighted at KubeCon EU 2026 ("Autopilot available for every cluster").
+    **Excluded:** Extended channel and routes-based-networking clusters.
+-   **Fast-starting nodes:** workloads selecting an Autopilot ComputeClass get
+    fast-starting, Google-managed capacity automatically via the
+    Container-Optimized Compute Platform (near-real-time horizontal + vertical
+    scaling; attach an HPA/VPA and capacity follows).
 -   **Availability lag:** preinstalled classes may take up to ~1h to appear
     after cluster creation (CRD installed by the autoscaler component). See
     debug ref / `gke_ccc_preinstalled_delay`.

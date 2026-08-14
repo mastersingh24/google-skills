@@ -1,0 +1,17 @@
+---
+# Per-namespace ResourceQuota preventing one team from consuming the cluster.
+# Adjust the hard limits to your team's capacity plan.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-a-quota # Replace with <team>-quota
+  namespace: team-a # Replace with your team namespace
+spec:
+  hard:
+    requests.cpu: "10"
+    requests.memory: "20Gi"
+    limits.cpu: "20"
+    limits.memory: "40Gi"
+    pods: "50"
+    services: "10"
+    persistentvolumeclaims: "10"

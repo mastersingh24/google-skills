@@ -242,8 +242,9 @@ not block the user's initial request.** If asked for YAML/recommendations:
     `compute-class-governance.md`; assets `computeclass-rbac-editor.yaml`,
     `restrict-computeclass-usage-vap.yaml`.
 -   **Autopilot mode on Standard clusters:** Built-in `autopilot` /
-    `autopilot-spot` ComputeClasses (pre-installed, GKE 1.33.1-gke.1107000+,
-    Rapid channel) run **Autopilot-mode** Pods on a Standard cluster —
+    `autopilot-spot` ComputeClasses (pre-installed; **GA** on all qualifying
+    Standard clusters from GKE 1.33.1-gke.1107000, initially Rapid channel) run
+    **Autopilot-mode** Pods on a Standard cluster —
     Google-managed nodes, **pod-based billing** (pay Pod *requests*, 50m–28
     vCPU). Opt in per-Pod via `nodeSelector: cloud.google.com/compute-class:
     autopilot` or namespace default

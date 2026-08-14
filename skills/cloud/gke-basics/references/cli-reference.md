@@ -12,31 +12,11 @@ Default preference order:
 
 ### When to use each
 
-| Interface         | When to Use                | Examples                    |
-| ----------------- | -------------------------- | --------------------------- |
-| **GKE MCP Tools** | Default for all cluster    | `create_cluster`,           |
-:                   : and K8s operations when    : `get_cluster`,              :
-:                   : MCP server is available.   : `get_k8s_resource`,         :
-:                   : Structured I/O, supports   : `apply_k8s_manifest`,       :
-:                   : dry-run, no                : `get_k8s_logs`              :
-:                   : shell/kubeconfig needed.   :                             :
-| **`gcloud` CLI**  | No MCP equivalent, or user | `gcloud container ai        |
-:                   : explicitly requested CLI.  : profiles`, `gcloud          :
-:                   : Required for\: GIQ model   : container                   :
-:                   : discovery, available K8s   : get-server-config`, `gcloud :
-:                   : versions, maintenance      : iam service-accounts`       :
-:                   : windows, monitoring        :                             :
-:                   : components, IAM/SA setup,  :                             :
-:                   : Cloud Logging queries.     :                             :
-| **`kubectl`**     | Neither MCP nor `gcloud`   | `kubectl top pods`,         |
-:                   : covers the operation, or   : `kubectl scale deployment`, :
-:                   : user explicitly prefers    : `helm install`              :
-:                   : kubectl. Required for\:    :                             :
-:                   : `kubectl top`, `kubectl    :                             :
-:                   : scale`, `kubectl exec`,    :                             :
-:                   : `kubectl port-forward`,    :                             :
-:                   : Helm, custom CRDs not in   :                             :
-:                   : MCP.                       :                             :
+| Interface         | When to Use                                                                                                                                                                              | Examples                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **GKE MCP Tools** | Default for all cluster and K8s operations when MCP server is available. Structured I/O, supports dry-run, no shell/kubeconfig needed.                                                     | `create_cluster`, `get_cluster`, `get_k8s_resource`, `apply_k8s_manifest`, `get_k8s_logs`    |
+| **`gcloud` CLI**  | No MCP equivalent, or user explicitly requested CLI. Required for: GIQ model discovery, available K8s versions, maintenance windows, monitoring components, IAM/SA setup, Cloud Logging queries. | `gcloud container ai profiles`, `gcloud container get-server-config`, `gcloud iam service-accounts` |
+| **`kubectl`**     | Neither MCP nor `gcloud` covers the operation, or user explicitly prefers kubectl. Required for: `kubectl top`, `kubectl scale`, `kubectl exec`, `kubectl port-forward`, Helm, custom CRDs not in MCP. | `kubectl top pods`, `kubectl scale deployment`, `helm install`                               |
 
 ### User preference override
 
@@ -56,26 +36,21 @@ Even with an override, fall back through the chain for unsupported operations
 > All MCP tools use hierarchical resource paths — see
 > [`parent` format](#parent--name-format-quick-reference) at the bottom.
 
+**Mode legend:** **READ** = no changes. **MUTATE** = creates or updates
+resources (may trigger rolling restarts). **DESTRUCTIVE** = deletes resources
+or cancels in-flight operations — confirm with the user first.
+
 ## Cluster Operations
 
-| Operation           | MCP Tool         | CLI Fallback       | Mode        |
-| ------------------- | ---------------- | ------------------ | ----------- |
-| List clusters       | `list_clusters`  | `gcloud container  | READ        |
-:                     :                  : clusters list`     :             :
-| Get cluster details | `get_cluster`    | `gcloud container  | READ        |
-:                     :                  : clusters describe` :             :
-| Create cluster      | `create_cluster` | `gcloud container  | MUTATE      |
-:                     :                  : clusters           :             :
-:                     :                  : create-auto`       :             :
-| Update cluster      | `update_cluster` | `gcloud container  | DESTRUCTIVE |
-:                     :                  : clusters update`   :             :
-| Get K8s versions    | —                | `gcloud container  | READ        |
-:                     :                  : get-server-config` :             :
-| Get credentials     | —                | `gcloud container  | READ        |
-:                     :                  : clusters           :             :
-:                     :                  : get-credentials`   :             :
-| Delete cluster      | —                | `gcloud container  | DESTRUCTIVE |
-:                     :                  : clusters delete`   :             :
+| Operation           | MCP Tool         | CLI Fallback                              | Mode        |
+| ------------------- | ---------------- | ----------------------------------------- | ----------- |
+| List clusters       | `list_clusters`  | `gcloud container clusters list`          | READ        |
+| Get cluster details | `get_cluster`    | `gcloud container clusters describe`      | READ        |
+| Create cluster      | `create_cluster` | `gcloud container clusters create-auto`   | MUTATE      |
+| Update cluster      | `update_cluster` | `gcloud container clusters update`        | MUTATE      |
+| Get K8s versions    | —                | `gcloud container get-server-config`      | READ        |
+| Get credentials     | —                | `gcloud container clusters get-credentials` | READ      |
+| Delete cluster      | —                | `gcloud container clusters delete`        | DESTRUCTIVE |
 
 ```
 # List clusters in a project (all regions)
@@ -95,12 +70,17 @@ create_cluster(
 # Get available Kubernetes versions (CLI-only)
 gcloud container get-server-config --region <REGION> --format="yaml(channels)" --quiet
 
-# Create golden path Autopilot cluster (see gke-cluster-creation.md for full templates)
+# Create golden path Autopilot cluster (the gke-golden-path skill is the
+# canonical source for these settings; the gke-cluster-creation skill has full templates)
 gcloud container clusters create-auto <CLUSTER_NAME> \
   --region <REGION> --project <PROJECT_ID> \
   --enable-private-nodes --enable-master-authorized-networks \
   --enable-dns-access --release-channel regular \
-  --enable-secret-manager --scoped-rbs-bindings \
+  --enable-secret-manager --enable-secret-manager-rotation \
+  --secret-manager-rotation-interval=120s \
+  --no-enable-insecure-binding-system-authenticated \
+  --no-enable-insecure-binding-system-unauthenticated \
+  --monitoring=SYSTEM,API_SERVER,SCHEDULER,CONTROLLER_MANAGER,STORAGE,POD,DEPLOYMENT,STATEFULSET,DAEMONSET,HPA,JOBSET,CADVISOR,KUBELET,DCGM \
   --quiet
 
 # Get credentials (CLI-only)
@@ -109,16 +89,12 @@ gcloud container clusters get-credentials <CLUSTER_NAME> --region <REGION> --pro
 
 ## Node Pool Operations
 
-| Operation        | MCP Tool           | CLI Fallback         | Mode        |
-| ---------------- | ------------------ | -------------------- | ----------- |
-| List node pools  | `list_node_pools`  | `gcloud container    | READ        |
-:                  :                    : node-pools list`     :             :
-| Get node pool    | `get_node_pool`    | `gcloud container    | READ        |
-:                  :                    : node-pools describe` :             :
-| Create node pool | `create_node_pool` | `gcloud container    | MUTATE      |
-:                  :                    : node-pools create`   :             :
-| Update node pool | `update_node_pool` | `gcloud container    | DESTRUCTIVE |
-:                  :                    : node-pools update`   :             :
+| Operation        | MCP Tool           | CLI Fallback                            | Mode   |
+| ---------------- | ------------------ | --------------------------------------- | ------ |
+| List node pools  | `list_node_pools`  | `gcloud container node-pools list`      | READ   |
+| Get node pool    | `get_node_pool`    | `gcloud container node-pools describe`  | READ   |
+| Create node pool | `create_node_pool` | `gcloud container node-pools create`    | MUTATE |
+| Update node pool | `update_node_pool` | `gcloud container node-pools update`    | MUTATE |
 
 ```
 list_node_pools(parent="projects/<PROJECT_ID>/locations/<REGION>/clusters/<CLUSTER_NAME>")
@@ -131,16 +107,11 @@ create_node_pool(
 
 ## Cluster Updates
 
-| Operation         | MCP Tool         | CLI Fallback            | Mode        |
-| ----------------- | ---------------- | ----------------------- | ----------- |
-| Update cluster    | `update_cluster` | `gcloud container       | DESTRUCTIVE |
-: settings          :                  : clusters update`        :             :
-| Update monitoring | —                | `gcloud container       | DESTRUCTIVE |
-:                   :                  : clusters update         :             :
-:                   :                  : --monitoring=...`       :             :
-| Set maintenance   | —                | `gcloud container       | DESTRUCTIVE |
-: window            :                  : clusters update         :             :
-:                   :                  : --maintenance-window-*` :             :
+| Operation               | MCP Tool         | CLI Fallback                                                | Mode   |
+| ----------------------- | ---------------- | ----------------------------------------------------------- | ------ |
+| Update cluster settings | `update_cluster` | `gcloud container clusters update`                           | MUTATE |
+| Update monitoring       | —                | `gcloud container clusters update --monitoring=...`          | MUTATE |
+| Set maintenance window  | —                | `gcloud container clusters update --maintenance-window-*`    | MUTATE |
 
 ```
 # Enable VPA via MCP
@@ -159,19 +130,15 @@ gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
 
 ## Kubernetes Resource Operations
 
-| Operation       | MCP Tool                 | CLI Fallback     | Mode        |
-| --------------- | ------------------------ | ---------------- | ----------- |
-| Get/list        | `get_k8s_resource`       | `kubectl get`    | READ        |
-: resources       :                          :                  :             :
-| Describe        | `describe_k8s_resource`  | `kubectl         | READ        |
-: resource        :                          : describe`        :             :
-| Apply manifest  | `apply_k8s_manifest`     | `kubectl apply`  | DESTRUCTIVE |
-| Patch resource  | `patch_k8s_resource`     | `kubectl patch`  | DESTRUCTIVE |
-| Delete resource | `delete_k8s_resource`    | `kubectl delete` | DESTRUCTIVE |
-| List API        | `list_k8s_api_resources` | `kubectl         | READ        |
-: resources       :                          : api-resources`   :             :
-| Check auth      | `check_k8s_auth`         | `kubectl auth    | READ        |
-:                 :                          : can-i`           :             :
+| Operation          | MCP Tool                 | CLI Fallback            | Mode        |
+| ------------------ | ------------------------ | ----------------------- | ----------- |
+| Get/list resources | `get_k8s_resource`       | `kubectl get`           | READ        |
+| Describe resource  | `describe_k8s_resource`  | `kubectl describe`      | READ        |
+| Apply manifest     | `apply_k8s_manifest`     | `kubectl apply`         | MUTATE      |
+| Patch resource     | `patch_k8s_resource`     | `kubectl patch`         | MUTATE      |
+| Delete resource    | `delete_k8s_resource`    | `kubectl delete`        | DESTRUCTIVE |
+| List API resources | `list_k8s_api_resources` | `kubectl api-resources` | READ        |
+| Check auth         | `check_k8s_auth`         | `kubectl auth can-i`    | READ        |
 
 ```
 # List all deployments in a namespace
@@ -219,14 +186,11 @@ get_k8s_rollout_status(parent="...", resourceType="deployment", name="<DEPLOY>",
 
 ## Operations Tracking
 
-| Operation        | MCP Tool           | CLI Fallback         | Mode        |
-| ---------------- | ------------------ | -------------------- | ----------- |
-| List operations  | `list_operations`  | `gcloud container    | READ        |
-:                  :                    : operations list`     :             :
-| Get operation    | `get_operation`    | `gcloud container    | READ        |
-:                  :                    : operations describe` :             :
-| Cancel operation | `cancel_operation` | `gcloud container    | DESTRUCTIVE |
-:                  :                    : operations cancel`   :             :
+| Operation        | MCP Tool           | CLI Fallback                            | Mode        |
+| ---------------- | ------------------ | --------------------------------------- | ----------- |
+| List operations  | `list_operations`  | `gcloud container operations list`      | READ        |
+| Get operation    | `get_operation`    | `gcloud container operations describe`  | READ        |
+| Cancel operation | `cancel_operation` | `gcloud container operations cancel`    | DESTRUCTIVE |
 
 ```
 list_operations(parent="projects/<PROJECT_ID>/locations/<REGION>")

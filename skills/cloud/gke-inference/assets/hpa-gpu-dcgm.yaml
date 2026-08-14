@@ -1,0 +1,22 @@
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: llm-hpa # Replace with your HPA name
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: llm-server # Replace with your model server Deployment
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+    - type: External
+      external:
+        metric:
+          # DCGM GPU utilization via Managed Prometheus. For queue-depth
+          # scaling use: prometheus.googleapis.com|vllm:num_requests_waiting|gauge
+          name: prometheus.googleapis.com|DCGM_FI_DEV_GPU_UTIL|gauge
+        target:
+          type: AverageValue
+          averageValue: "80" # Replace with your utilization target

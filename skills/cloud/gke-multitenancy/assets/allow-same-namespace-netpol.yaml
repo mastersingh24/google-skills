@@ -1,0 +1,26 @@
+---
+# Pair with a default-deny policy (see the gke-workload-security skill).
+# Allows intra-namespace traffic plus DNS egress to kube-dns.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: team-a # Replace with your team namespace
+spec:
+  podSelector: {}
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+    - to: # Allow DNS (UDP + TCP; TCP is used for fallback and large responses)
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
