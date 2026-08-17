@@ -36,7 +36,27 @@ namespace isolation, RBAC planning, resource quotas, and network segmentation.
 | **Cluster-per-team**          | Hard (full isolation)         | High       | Highest                  |
 
 > **Golden path recommendation**: Start with namespace-per-team for cost
-> efficiency. Escalate to stronger isolation only when compliance requires it.
+> efficiency. Escalate to stronger isolation when compliance requires it — or
+> when the threat model does.
+
+**What soft isolation does not do.** Namespaces, RBAC, and NetworkPolicy are
+Kubernetes-level controls: they partition the API and the network, but every
+namespace on a node still shares one kernel. They do **not** defend against a
+container-escape exploit or a genuinely hostile tenant, because a workload that
+breaks out of its container reaches the node and every other pod scheduled on
+it. Say so explicitly when recommending a model — do not present
+namespace-per-team as a security boundary against untrusted code.
+
+Escalate when the tenants are untrusted:
+
+-   **GKE Sandbox** (gVisor) for untrusted or user-submitted code — intercepts
+    syscalls in userspace so an escape lands in the sandbox, not the host
+    kernel. Enabled per node pool, not per namespace; see
+    `gke-platform-security`.
+-   **Node pool-per-team** with taints and tolerations, so a compromised
+    workload can only reach its own tenant's nodes.
+-   **Cluster-per-team** or separate fleets/projects for hard isolation,
+    regulated workloads, or a hostile-tenant threat model.
 
 ## Namespace Isolation Setup
 

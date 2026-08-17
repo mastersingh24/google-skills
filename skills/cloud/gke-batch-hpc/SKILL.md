@@ -70,6 +70,14 @@ kubectl apply --server-side -f https://github.com/kubernetes-sigs/kueue/releases
     kueue.x-k8s.io/queue-name: batch-local
     ```
 
+    Every pod must also declare **resource requests** — Kueue accounts for them
+    against the ClusterQueue's quota, and if only limits are given it treats
+    those limit values as the requests.
+
+    Do **not** set `suspend: true` yourself. Kueue's webhook manages the Job's
+    suspend field and decides when to start it; the Job is created suspended and
+    resumed on admission. Submit it like a normal Job.
+
 ## HPC on GKE
 
 ### Compact Placement (Low-Latency Networking)
@@ -160,9 +168,33 @@ scheduled; on Standard, set `--min-nodes 0` on batch node pools.
     critical for Kueue admission, autoscaling, and preventing resource
     starvation in the cluster.
 -   **TPU/Spot Cluster Maintenance**: For long-running AI training runs on Spot
-    VMs/TPUs, advise using **GKE maintenance exclusions** to block automatic
-    cluster upgrades/reboots during the active training window to minimize
-    unnecessary preemption.
+    VMs/TPUs, use a **GKE maintenance exclusion** to block automatic upgrades
+    during the active training window. Set a bounded window — never open-ended:
+
+    ```bash
+    gcloud container clusters update <CLUSTER_NAME> --region <REGION> \
+      --add-maintenance-exclusion-name training-run-q3 \
+      --add-maintenance-exclusion-start 2026-09-01T00:00:00Z \
+      --add-maintenance-exclusion-end 2026-09-15T00:00:00Z \
+      --add-maintenance-exclusion-scope no_upgrades \
+      --quiet
+    ```
+
+    Scope determines what is blocked and how long the exclusion may last:
+
+    | Scope | Blocks | Maximum duration |
+    | --- | --- | --- |
+    | `no_upgrades` | all minor + patch upgrades, control plane and nodes | **90 days** (keep under 30 where possible) |
+    | `no_minor_upgrades` | minor upgrades; patches still apply | until the minor version's end of support |
+    | `no_minor_or_node_upgrades` | minor upgrades + all node upgrades | until end of support |
+
+    A multi-week training run fits `no_upgrades` comfortably. Constraints to
+    respect: at most 3 `no_upgrades` exclusions, they must leave at least
+    **48 hours of maintenance availability in any 92-day rolling window**, and
+    a cluster holds at most 20 exclusions total. Exclusions generally cannot
+    extend past the end-of-support date for the cluster's minor version.
+    Omitting `--add-maintenance-exclusion-scope` defaults to blocking all
+    upgrades.
 -   **MPI Workloads**: Use the standalone **Kubeflow MPI Operator** (which
     owns the `MPIJob` v2beta1 custom resource) to orchestrate distributed MPI
     applications — not the Kubeflow Training Operator.
