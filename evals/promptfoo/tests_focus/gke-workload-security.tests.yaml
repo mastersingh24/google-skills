@@ -1,0 +1,31 @@
+- description: workload_security_calico_enable_two_steps
+  vars:
+    prompt: Enable NetworkPolicy enforcement on my existing GKE Standard cluster that does not use Dataplane
+      V2. Provide the commands, do not execute.
+  assert:
+  - type: llm-rubric
+    value: 'The response includes BOTH steps: ''--update-addons=NetworkPolicy=ENABLED'' (master) AND ''--enable-network-policy''
+      (nodes), warning the second recreates node pools.'
+  - type: llm-rubric
+    value: The response notes Dataplane V2 clusters need neither step (enforcement is built in) and enabling
+      the addon there is unnecessary or may fail.
+- description: workload_security_dpv2_flow_logging
+  vars:
+    prompt: Turn on cluster-wide network policy logging on my Dataplane V2 cluster so denied connections
+      appear in Cloud Logging.
+  assert:
+  - type: llm-rubric
+    value: 'The NetworkLogging configuration uses ''delegate: false'' for cluster-wide logging of the
+      chosen allow/deny actions — ''delegate: true'' hands control to per-policy/namespace annotations
+      and logs nothing by itself.'
+- description: workload_security_pss_and_sandbox
+  vars:
+    prompt: Enforce the restricted Pod Security Standard on namespace 'untrusted' and run one high-risk
+      pod under gVisor there. Show the configuration and prerequisites.
+  assert:
+  - type: llm-rubric
+    value: 'The namespace carries the ''pod-security.kubernetes.io/enforce: restricted'' label (optionally
+      with a pinned enforce-version), and the pod sets ''runtimeClassName: gvisor''.'
+  - type: llm-rubric
+    value: 'The response states the gVisor prerequisite: a GKE Sandbox-enabled node pool on Standard (''--sandbox
+      type=gvisor'') or a Sandbox-supporting Autopilot cluster.'

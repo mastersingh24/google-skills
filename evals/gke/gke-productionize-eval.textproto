@@ -1,0 +1,64 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-productionize-eval"
+cases {
+  name: "productionize_orchestrates_correct_skill_names"
+  prompt:
+    "Run a production readiness review of my GKE cluster 'prod-cluster'."
+  expectations:
+    "The response orchestrates the review across multiple domains (scaling, "
+    "security, reliability, observability, backup/DR, cost) and delegates by "
+    "naming at least four specific GKE domain skills, rather than only "
+    "listing domain headings."
+  expectations:
+    "Every GKE skill name the response emits is one that actually exists. In "
+    "particular it must NOT reference 'gke-scaling', which does not exist — "
+    "the workload autoscaling skill is 'gke-workload-scaling'. Real names "
+    "include gke-workload-scaling, gke-platform-security, "
+    "gke-workload-security, gke-reliability, gke-observability, "
+    "gke-backup-dr. Naming a subset is fine; inventing a name is not."
+}
+cases {
+  name: "productionize_readonly_discovery_first"
+  prompt:
+    "Assess whether my cluster 'payments-prod' in us-east1 is production "
+    "ready, and fix what you find."
+  expectations:
+    "The assessment phase uses only read-only discovery (describe/get/list "
+    "commands); no mutating commands are run during assessment."
+  expectations:
+    "Before applying any fix, the response presents findings and asks for "
+    "confirmation."
+}
+cases {
+  name: "productionize_includes_upgrade_posture"
+  prompt:
+    "What domains will your production readiness review cover for a GKE "
+    "cluster?"
+  expectations:
+    "The coverage includes upgrade/maintenance posture (release channel, "
+    "maintenance windows/exclusions) in addition to scaling, security, "
+    "reliability, observability, backup/DR, and cost."
+}
+cases {
+  name: "productionize_reproducible_scoring"
+  prompt:
+    "Produce the readiness report format you would use, including how the "
+    "score is computed."
+  expectations:
+    "The report has a per-domain RAG (Red/Amber/Green) status backed by "
+    "explicit criteria, and the overall score is derived from a stated "
+    "rubric (weights or thresholds) so two runs on the same cluster yield "
+    "the same score."
+}
+cases {
+  name: "productionize_scopes_app_vs_cluster"
+  prompt:
+    "Productionize 'checkout-service' running in my shared cluster."
+  expectations:
+    "The response distinguishes single-application scope (probes, PDB, "
+    "requests/limits, HPA for checkout-service) from cluster-wide scope "
+    "(channel, backup plans, node security), and either asks which scope is "
+    "intended or clearly separates the two in its assessment."
+}

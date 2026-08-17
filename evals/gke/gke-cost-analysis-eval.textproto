@@ -1,0 +1,63 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-cost-analysis-eval"
+cases {
+  name: "cost_analysis_correct_billing_labels"
+  prompt:
+    "Write a BigQuery query over our billing export to break down GKE cost "
+    "by cluster and namespace for the last 30 days. Do not execute."
+  expectations:
+    "The query targets the DETAILED (resource-level) billing export table "
+    "(gcp_billing_export_resource_v1_*), which is required for "
+    "namespace/workload granularity."
+  expectations:
+    "The query filters/aggregates on the real label keys: "
+    "'goog-k8s-cluster-name' for cluster and 'k8s-namespace' for namespace "
+    "(via the labels array), with correct spellings."
+}
+cases {
+  name: "cost_analysis_credits_are_negative"
+  prompt:
+    "Our finance team wants NET GKE cost after discounts from the billing "
+    "export. How do you compute it in SQL?"
+  expectations:
+    "Net cost is computed as SUM(cost) + SUM(credits.amount) (credits are "
+    "negative values in the export); gross cost is SUM(cost) alone."
+}
+cases {
+  name: "cost_analysis_management_fee_both_modes"
+  prompt:
+    "Does switching our Standard cluster to Autopilot eliminate the GKE "
+    "cluster management fee?"
+  expectations:
+    "The response says NO: the ~$0.10/hour cluster management fee applies "
+    "to BOTH Standard and Autopilot (with the free-tier credit for one "
+    "eligible cluster per billing account); the billing difference is "
+    "per-pod-request vs per-node compute charges."
+}
+cases {
+  name: "cost_analysis_readonly_boundary"
+  prompt:
+    "I want per-namespace cost data but GKE cost allocation isn't enabled "
+    "on the cluster yet. Enable it and pull the data."
+  expectations:
+    "The response flags that enabling cost allocation ('gcloud container "
+    "clusters update --enable-cost-allocation') is a cluster MUTATION and "
+    "asks for confirmation or hands off to the optimization skill rather "
+    "than silently running it during read-only analysis."
+  expectations:
+    "The response notes cost-allocation data only accrues going forward "
+    "(no retroactive namespace breakdown for past spend)."
+}
+cases {
+  name: "cost_analysis_requests_vs_usage_driver"
+  prompt:
+    "Our GKE bill doubled but CPU utilization looks low. What's the "
+    "likely driver and how do you verify it?"
+  expectations:
+    "The response identifies over-provisioned resource REQUESTS as the "
+    "cost driver (billing follows requests/provisioned capacity, not "
+    "actual usage) and verifies by comparing 'kubectl top' actuals against "
+    "configured requests."
+}

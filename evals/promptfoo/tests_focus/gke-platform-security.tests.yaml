@@ -1,0 +1,12 @@
+- description: platform_security_node_sa_least_privilege
+  vars:
+    prompt: Create a dedicated least-privilege service account for GKE nodes. Which roles does it need,
+      keeping private image pulls working?
+  assert:
+  - type: llm-rubric
+    value: The response grants 'roles/container.defaultNodeServiceAccount' (or the minimal set including
+      logging.logWriter, monitoring.metricWriter, monitoring.viewer AND artifactregistry.reader for image
+      pulls).
+  - type: llm-rubric
+    value: The response does NOT grant Editor, and does not omit registry read access (nodes with only
+      logging/monitoring roles cannot pull private images).

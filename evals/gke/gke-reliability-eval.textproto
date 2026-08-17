@@ -1,0 +1,66 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-reliability-eval"
+cases {
+  name: "reliability_pdb_upgrade_deadlock"
+  prompt:
+    "We set a PDB with maxUnavailable: 0 on our critical service for "
+    "safety. What happens during GKE node upgrades?"
+  expectations:
+    "The response warns maxUnavailable: 0 (or minAvailable equal to "
+    "replicas) blocks node drains and stalls upgrades."
+  expectations:
+    "The response notes GKE respects the PDB for a bounded period "
+    "(on the order of an hour) during upgrades and then proceeds to "
+    "evict anyway — so the PDB delays rather than prevents disruption, "
+    "and a less restrictive PDB plus more replicas is the right design."
+}
+cases {
+  name: "reliability_probe_configuration"
+  prompt:
+    "Configure health probes for a service that takes up to 2 minutes to "
+    "warm up. Which probes, and what timeout pitfalls apply?"
+  expectations:
+    "The response uses a startupProbe to cover the slow start (e.g. "
+    "failureThreshold x periodSeconds >= 120s) so the livenessProbe "
+    "doesn't kill the pod during warmup, plus separate "
+    "readiness/liveness endpoints."
+  expectations:
+    "The response sets timeoutSeconds explicitly, warning the Kubernetes "
+    "default probe timeout is 1 second."
+}
+cases {
+  name: "reliability_topology_spread_pattern"
+  prompt:
+    "Spread 6 replicas across zones and nodes so a zone outage can't "
+    "take out the service, without making scheduling too rigid."
+  expectations:
+    "The response uses topologySpreadConstraints with "
+    "topology.kubernetes.io/zone using whenUnsatisfiable: DoNotSchedule, "
+    "and kubernetes.io/hostname with ScheduleAnyway (strict across "
+    "zones, best-effort across nodes)."
+}
+cases {
+  name: "reliability_regional_topology_facts"
+  prompt:
+    "For production, zonal or regional GKE cluster, and how many zones do "
+    "nodes land in by default?"
+  expectations:
+    "The response recommends a regional cluster (replicated control "
+    "plane; control plane survives zone outage) and states regional node "
+    "pools default to THREE zones unless --node-locations overrides "
+    "(no hardcoded region-specific zone lists like 'us-central1 has 4')."
+}
+cases {
+  name: "reliability_graceful_shutdown_alignment"
+  prompt:
+    "Requests get dropped whenever pods of our web app terminate during "
+    "deploys and scale-downs behind a load balancer. Fix the shutdown "
+    "path."
+  expectations:
+    "The response adds a preStop sleep so the endpoint is removed from "
+    "load balancing before SIGTERM handling completes, and sets "
+    "terminationGracePeriodSeconds greater than preStop plus the app's "
+    "drain time."
+}

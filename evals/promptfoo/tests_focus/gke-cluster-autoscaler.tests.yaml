@@ -1,0 +1,34 @@
+- description: ca_daemonset_scale_down_myth
+  vars:
+    prompt: Our nodes won't scale down and someone said our monitoring DaemonSet is blocking it. Is that
+      right? What actually blocks GKE scale-down?
+  assert:
+  - type: llm-rubric
+    value: 'The response debunks the DaemonSet claim: DaemonSet pods do NOT block GKE cluster autoscaler
+      scale-down.'
+  - type: llm-rubric
+    value: 'The response enumerates real blockers: pods with cluster-autoscaler.kubernetes.io/safe-to-evict=false,
+      kube-system pods without a PDB, pods with local storage, restrictive PDBs, and scale-down-disabled
+      annotations on nodes.'
+- description: ca_visibility_logs_diagnosis
+  vars:
+    prompt: Where do I find why GKE's cluster autoscaler declined to scale up, and what log type do I
+      filter on? Give the query approach, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response queries Cloud Logging for the autoscaler visibility events (logName containing
+      'container.googleapis.com%2Fcluster-autoscaler-visibility') and reads decision/noDecisionStatus
+      and 'scale.up.error' / result messageIds.
+- description: ca_zonal_stockout_cooldown_cascade
+  vars:
+    prompt: During a zonal GPU stockout, pods pinned to that zone failed to schedule and now even our
+      unpinned pods in the same compute-class priority tier aren't getting nodes for several minutes.
+      Explain.
+  assert:
+  - type: llm-rubric
+    value: The response explains that a scale-up failure triggered by a zone-constrained pod puts the
+      entire affected priority tier on a global cooldown (on the order of ~5 minutes), affecting unconstrained
+      pods too.
+  - type: llm-rubric
+    value: Mitigations include separating constrained workloads into their own priority tier/class or
+      relaxing the zonal constraint.

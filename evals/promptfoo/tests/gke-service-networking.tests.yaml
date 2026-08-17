@@ -1,0 +1,46 @@
+- description: service_networking_certmap_annotation_exact
+  vars:
+    prompt: Attach a Certificate Manager certificate map to my GKE Gateway. What is the exact annotation?
+  assert:
+  - type: llm-rubric
+    value: The annotation is 'networking.gke.io/certmap' (no hyphen in 'certmap'); 'networking.gke.io/cert-map'
+      is wrong and is silently ignored, causing TLS provisioning to fail with no obvious error.
+- description: service_networking_gateway_api_enablement
+  vars:
+    prompt: Set up a global external HTTPS Gateway on GKE. Which GatewayClass, which API version, and
+      do I need to enable anything?
+  assert:
+  - type: llm-rubric
+    value: The response uses gatewayClassName 'gke-l7-global-external-managed' with 'gateway.networking.k8s.io/v1'
+      resources.
+  - type: llm-rubric
+    value: The response states the Gateway API is enabled by default only on newer clusters (1.26+); on
+      older supported versions it must be enabled with '--gateway-api=standard' (not 'enabled by default
+      since 1.24').
+- description: service_networking_psc_prerequisites
+  vars:
+    prompt: Publish my GKE service privately to another VPC via Private Service Connect using the GKE
+      CRD. What objects and prerequisites are needed?
+  assert:
+  - type: llm-rubric
+    value: The response creates a ServiceAttachment CRD (apiVersion networking.gke.io/v1) with natSubnets
+      referencing a PSC NAT subnet.
+  - type: llm-rubric
+    value: The response states the backing Service must be an INTERNAL passthrough load balancer Service
+      (internal LoadBalancer), which is a hard prerequisite.
+- description: service_networking_cloud_armor_wiring
+  vars:
+    prompt: Apply our existing Cloud Armor policy 'edge-policy' to a GKE Ingress backend. Show the wiring.
+  assert:
+  - type: llm-rubric
+    value: 'The response uses a BackendConfig with spec.securityPolicy.name: edge-policy, attached to
+      the Service via the ''cloud.google.com/backend-config'' annotation (per-port or default).'
+- description: service_networking_container_native_lb
+  vars:
+    prompt: Explain how to get container-native load balancing for my service behind GKE Ingress, and
+      when the NEG annotation is required.
+  assert:
+  - type: llm-rubric
+    value: 'The response uses network endpoint groups (NEGs) via the ''cloud.google.com/neg: {"ingress":
+      true}'' annotation, noting NEGs are the default for Ingress on VPC-native clusters and the annotation
+      is needed for standalone NEGs or older configurations.'

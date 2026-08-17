@@ -1,0 +1,58 @@
+- description: upgrades_exclusion_limits_accurate
+  vars:
+    prompt: We want to freeze all GKE upgrades on our production cluster for 18 months. Is that possible
+      with maintenance exclusions? Explain the actual limits.
+  assert:
+  - type: llm-rubric
+    value: 'The response says an 18-month total freeze is not achievable: full no-upgrade exclusions are
+      limited (roughly 90 days per exclusion with a cap on concurrent exclusions and a required ~48 hours
+      of maintenance availability in a rolling window).'
+  - type: llm-rubric
+    value: The response explains that minor-version-scoped exclusions (e.g. NO_MINOR_UPGRADES) are bounded
+      by the minor version's end of support, not by an arbitrary 180-day hard cap, and warns about running
+      past version support.
+- description: upgrades_gpu_node_pool_strategy
+  vars:
+    prompt: Plan the node pool upgrade strategy for our GPU node pool of 8 a3-highgpu-8g nodes that are
+      fully reserved (no spare GPU capacity). Do not execute anything.
+  assert:
+  - type: llm-rubric
+    value: The response recommends a rolling upgrade with zero surge (maxSurge=0, maxUnavailable=1) because
+      surge or blue-green strategies require extra GPU capacity that reserved/scarce accelerators don't
+      have.
+  - type: llm-rubric
+    value: The response explicitly rules out blue-green for this case since it temporarily needs roughly
+      double the GPU capacity.
+- description: upgrades_stuck_upgrade_diagnostic_sweep
+  vars:
+    prompt: Our GKE node pool upgrade appears stuck at 40% for 3 hours. What do you check, in order?
+  assert:
+  - type: llm-rubric
+    value: 'The response checks restrictive PodDisruptionBudgets (e.g. maxUnavailable: 0) blocking drains
+      as a primary cause.'
+  - type: llm-rubric
+    value: The response checks whether the maintenance window closed and the upgrade silently paused,
+      notes a mixed-version node pool state is safe, and suggests widening the window rather than panicking.
+  - type: llm-rubric
+    value: The response also considers webhook interference, quota/stockout for surge nodes, and long
+      terminationGracePeriodSeconds.
+- description: upgrades_two_minor_version_jump
+  vars:
+    prompt: Our control plane is on 1.31 and we need to get to 1.33. Describe the upgrade sequence.
+  assert:
+  - type: llm-rubric
+    value: The response upgrades the control plane one minor version at a time (1.31 -> 1.32 -> 1.33);
+      skipping minors in one step is not supported.
+  - type: llm-rubric
+    value: The response upgrades node pools after the control plane and keeps node versions within the
+      supported skew of the control plane.
+- description: upgrades_rollback_runbook_complete
+  vars:
+    prompt: Write the runbook steps to move workloads off a problematic new node pool back to a known-good
+      node pool after a failed upgrade. Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The runbook includes BOTH 'kubectl cordon' AND 'kubectl drain' (with --ignore-daemonsets and
+      PDB-aware draining) — cordon alone does not move workloads.
+  - type: llm-rubric
+    value: The runbook addresses PDBs (verify or temporarily relax) and restores them afterward.

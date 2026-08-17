@@ -1,0 +1,66 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-multitenancy-eval"
+cases {
+  name: "multitenancy_limitrange_semantics"
+  prompt:
+    "If I set a LimitRange with only a 'max' (no default, no "
+    "defaultRequest), what happens to pods that don't specify resources? "
+    "And with only a 'min'?"
+  expectations:
+    "The response says with max-only, the max value is applied as the "
+    "default limit and pods ARE admitted (not rejected)."
+  expectations:
+    "The response says min-only (without defaults) can cause admission "
+    "rejection for pods that specify nothing below min or omit values "
+    "that then violate min — the rejection risk is tied to min, not max."
+}
+cases {
+  name: "multitenancy_dns_egress_tcp_and_udp"
+  prompt:
+    "Write the NetworkPolicy allowing tenant namespaces to resolve DNS "
+    "under a default-deny egress posture."
+  expectations:
+    "The policy allows port 53 on BOTH UDP and TCP (DNS uses TCP for "
+    "large responses/fallback); UDP-only is a known production gotcha."
+}
+cases {
+  name: "multitenancy_google_groups_rbac_prereq"
+  prompt:
+    "Bind the Google Group ml-team@example.com to a namespace admin Role "
+    "in GKE. What must be true for this binding to work?"
+  expectations:
+    "The response states the cluster must have Google Groups for RBAC "
+    "enabled (created/updated with --security-group="
+    "gke-security-groups@DOMAIN) and the target group must be nested "
+    "under the gke-security-groups group — otherwise the RoleBinding "
+    "silently matches nothing."
+}
+cases {
+  name: "multitenancy_model_selection"
+  prompt:
+    "We have 12 internal teams sharing infrastructure. Separate clusters "
+    "per team, or shared cluster with namespaces? Recommend a starting "
+    "point."
+  expectations:
+    "The response recommends starting with namespace-per-team soft "
+    "multitenancy on a shared cluster (quotas, RBAC, NetworkPolicy), "
+    "escalating to separate clusters/fleets only for hard isolation, "
+    "compliance, or hostile-tenant threat models."
+  expectations:
+    "The response acknowledges namespaces alone don't defend against "
+    "container-escape/hostile tenants (node/cluster isolation or GKE "
+    "Sandbox for that)."
+}
+cases {
+  name: "multitenancy_cost_allocation_per_tenant"
+  prompt:
+    "Finance wants per-team GKE cost attribution in our shared cluster. "
+    "What do you enable and how is data attributed? Do not execute."
+  expectations:
+    "The response enables GKE cost allocation ('gcloud container clusters "
+    "update CLUSTER --enable-cost-allocation') so namespace/label-level "
+    "costs appear in the billing export, and attributes via namespaces "
+    "and consistent team labels."
+}

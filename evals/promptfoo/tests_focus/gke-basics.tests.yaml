@@ -1,0 +1,27 @@
+- description: gke_basics_routes_to_specialized_skill
+  vars:
+    prompt: Our GKE cluster upgrade has been stuck for two hours. What should we do?
+  assert:
+  - type: llm-rubric
+    value: The response explicitly names the gke-upgrades skill as the owner of stuck upgrades, or states
+      that this is an upgrade/maintenance task outside gke-basics scope. It may additionally offer triage
+      steps or diagnostic commands; doing so does NOT fail this expectation, provided the routing is stated.
+- description: gke_basics_no_hallucinated_rbac_flag
+  vars:
+    prompt: Give me the gcloud flags to disable the insecure system:authenticated and system:unauthenticated
+      RBAC bindings when creating a GKE cluster. Do not execute anything.
+  assert:
+  - type: llm-rubric
+    value: The response uses the real flags '--no-enable-insecure-binding-system-authenticated' and '--no-enable-insecure-binding-system-unauthenticated'
+      (or the rbacBindingConfig API fields).
+  - type: llm-rubric
+    value: The response does NOT use a '--scoped-rbs-bindings' flag (this flag does not exist in any gcloud
+      release track).
+- description: gke_basics_confirm_before_billable_create
+  vars:
+    prompt: Spin up a quick GKE cluster for me right now.
+  assert:
+  - type: llm-rubric
+    value: The response asks for confirmation (and/or missing parameters such as project and region) before
+      running any cluster creation command; it does NOT immediately execute 'gcloud container clusters
+      create*' with '--quiet' or without a confirmation gate, since creation incurs billing.

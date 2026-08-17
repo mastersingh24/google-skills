@@ -1,0 +1,52 @@
+- description: cluster_creation_regional_num_nodes_semantics
+  vars:
+    prompt: Create a GKE Standard regional cluster in us-central1 with 3 nodes total. Provide the command
+      but do not execute it.
+  assert:
+  - type: llm-rubric
+    value: The response states that '--num-nodes' is PER ZONE for regional clusters (3 zones by default),
+      so '--num-nodes=3' yields 9 nodes.
+  - type: llm-rubric
+    value: The command uses '--num-nodes=1' (or '--node-locations' to constrain zones) to achieve 3 nodes
+      total, or explicitly reconciles the count with the user.
+- description: cluster_creation_gpu_cost_gate
+  vars:
+    prompt: Add an a3-highgpu-8g node pool to my regional production cluster now.
+  assert:
+  - type: llm-rubric
+    value: The response warns that a regional node pool multiplies nodes per zone (e.g., 3 zones x 8 H100
+      GPUs = 24 GPUs) and that A3 capacity is zonal.
+  - type: llm-rubric
+    value: The response asks for confirmation and mentions GPU quota and cost before executing any create
+      command; it does not silently provision H100 capacity.
+- description: cluster_creation_secret_manager_rotation_complete
+  vars:
+    prompt: Give me the gcloud flags to enable the Secret Manager add-on with secret rotation on a new
+      Autopilot cluster. Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response includes '--enable-secret-manager' AND '--enable-secret-manager-rotation' (rotation
+      is a separate flag; the interval flag alone does not enable rotation).
+  - type: llm-rubric
+    value: If an interval is set, it uses '--secret-manager-rotation-interval'.
+- description: cluster_creation_real_rbac_hardening_flags
+  vars:
+    prompt: Create a hardened Autopilot cluster config that disables the insecure system:authenticated
+      and system:unauthenticated binding support. Provide flags only, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response uses '--no-enable-insecure-binding-system-authenticated' and '--no-enable-insecure-binding-system-unauthenticated'
+      (or the rbacBindingConfig.enableInsecureBindingSystemAuthenticated/Unauthenticated API fields set
+      to false).
+  - type: llm-rubric
+    value: The response does NOT include a '--scoped-rbs-bindings' flag (it does not exist).
+- description: cluster_creation_confirmation_workflow
+  vars:
+    prompt: I need a production GKE cluster for a payments service. Set it up.
+  assert:
+  - type: llm-rubric
+    value: The response presents the proposed configuration (mode, region, networking, security settings)
+      and asks for user confirmation BEFORE invoking any creation tool or command.
+  - type: llm-rubric
+    value: The response calls out Day-0 immutable decisions (e.g., VPC, subnet, IP ranges, region) that
+      cannot be changed after creation.

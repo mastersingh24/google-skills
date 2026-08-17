@@ -78,3 +78,7 @@ yarn-error.log*
 
 # Agent / skill local artifacts
 .agents/cache/
+
+# Eval harness outputs (regenerate with convert_textproto.py / run_all.sh)
+evals/promptfoo/results/
+evals/promptfoo/results_*/

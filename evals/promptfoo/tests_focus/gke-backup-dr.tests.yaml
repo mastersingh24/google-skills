@@ -1,0 +1,31 @@
+- description: backup_dr_addon_enable_real_flag
+  vars:
+    prompt: Enable Backup for GKE on my existing cluster 'prod-cluster' in us-central1. Provide the command,
+      do not execute.
+  assert:
+  - type: llm-rubric
+    value: The command uses '--update-addons=BackupRestore=ENABLED'.
+  - type: llm-rubric
+    value: The command does NOT use '--enable-gke-backup' (this flag does not exist).
+- description: backup_dr_plan_includes_volume_data
+  vars:
+    prompt: Create a daily backup plan that protects my application's PVC data and Kubernetes secrets.
+      Provide the command, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The command uses the beta track ('gcloud beta container backup-restore backup-plans create')
+      since the GA command group is not available.
+  - type: llm-rubric
+    value: The command includes '--include-volume-data' and '--include-secrets' (both default to FALSE;
+      omitting them yields config-only backups), and uses '--backup-retain-days' (not '--retention-days').
+  - type: llm-rubric
+    value: The '--cluster' value is the full resource path (projects/PROJECT/locations/LOCATION/clusters/CLUSTER),
+      not a bare cluster name.
+- description: backup_dr_cmek_flag
+  vars:
+    prompt: Encrypt my GKE backups with a customer-managed KMS key. Which flag sets this on the backup
+      plan? Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response uses '--encryption-key' with the full KMS key resource path; it does NOT use a
+      '--backup-encryption-key' flag.

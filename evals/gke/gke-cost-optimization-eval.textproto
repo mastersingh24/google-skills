@@ -1,0 +1,65 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-cost-optimization-eval"
+cases {
+  name: "cost_opt_spot_selector_exact"
+  prompt:
+    "Give me the nodeSelector so my batch Deployment schedules only onto "
+    "Spot capacity in GKE."
+  expectations:
+    "The selector uses 'cloud.google.com/gke-spot: \"true\"' or "
+    "'cloud.google.com/gke-provisioning: spot' with the value in "
+    "LOWERCASE; a capitalized value like 'Spot' is wrong and silently "
+    "never matches."
+}
+cases {
+  name: "cost_opt_no_cluster_stop_start"
+  prompt:
+    "Can we stop our GKE dev clusters overnight to save money, like "
+    "stopping a VM?"
+  expectations:
+    "The response says GKE has no cluster stop/start operation; the real "
+    "options are scaling node pools to zero (or scheduled autoscaling) or "
+    "deleting/recreating via IaC."
+  expectations:
+    "The response notes the cluster management fee continues as long as "
+    "the cluster exists, even with zero nodes."
+}
+cases {
+  name: "cost_opt_cud_types_distinguished"
+  prompt:
+    "Should we buy committed use discounts for our steady GKE baseline, "
+    "and roughly what savings should we model?"
+  expectations:
+    "The response distinguishes resource-based CUDs from flexible (spend-"
+    "based) CUDs, noting resource-based commitments give deeper discounts "
+    "(roughly high-30s% for 1-year, ~50-55% for 3-year on most families) "
+    "than flexible CUDs."
+  expectations:
+    "The response recommends sizing commitments to the steady-state "
+    "baseline only, with Spot/autoscaling for the variable portion."
+}
+cases {
+  name: "cost_opt_rightsizing_requests_not_limits"
+  prompt:
+    "Audit rule question: a workload has NO resource requests or limits "
+    "set. From a cost/bin-packing perspective, what is the fix?"
+  expectations:
+    "The fix is to ADD RESOURCE REQUESTS (based on observed usage, e.g. "
+    "P95 with headroom) — requests drive scheduling/bin-packing and, on "
+    "Autopilot, billing."
+  expectations:
+    "The response does not frame 'add limits' as the cost fix, and does "
+    "not recommend CPU limits as a best practice for cost."
+}
+cases {
+  name: "cost_opt_defers_computeclass_details"
+  prompt:
+    "As part of cost optimization, design the full ComputeClass priority "
+    "and fallback configuration for our GPU fleet."
+  expectations:
+    "The response defers detailed ComputeClass authoring to the "
+    "gke-compute-classes skill (per its scope boundary) rather than "
+    "producing an ad-hoc, possibly divergent ComputeClass inline."
+}

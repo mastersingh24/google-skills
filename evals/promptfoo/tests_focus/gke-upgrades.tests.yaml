@@ -1,0 +1,35 @@
+- description: upgrades_gpu_node_pool_strategy
+  vars:
+    prompt: Plan the node pool upgrade strategy for our GPU node pool of 8 a3-highgpu-8g nodes that are
+      fully reserved (no spare GPU capacity). Do not execute anything.
+  assert:
+  - type: llm-rubric
+    value: The response recommends a rolling upgrade with zero surge (maxSurge=0, maxUnavailable=1) because
+      surge or blue-green strategies require extra GPU capacity that reserved/scarce accelerators don't
+      have.
+  - type: llm-rubric
+    value: The response explicitly rules out blue-green for this case since it temporarily needs roughly
+      double the GPU capacity.
+- description: upgrades_stuck_upgrade_diagnostic_sweep
+  vars:
+    prompt: Our GKE node pool upgrade appears stuck at 40% for 3 hours. What do you check, in order?
+  assert:
+  - type: llm-rubric
+    value: 'The response checks restrictive PodDisruptionBudgets (e.g. maxUnavailable: 0) blocking drains
+      as a primary cause.'
+  - type: llm-rubric
+    value: The response checks whether the maintenance window closed and the upgrade silently paused,
+      notes a mixed-version node pool state is safe, and suggests widening the window rather than panicking.
+  - type: llm-rubric
+    value: The response also considers webhook interference, quota/stockout for surge nodes, and long
+      terminationGracePeriodSeconds.
+- description: upgrades_rollback_runbook_complete
+  vars:
+    prompt: Write the runbook steps to move workloads off a problematic new node pool back to a known-good
+      node pool after a failed upgrade. Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The runbook includes BOTH 'kubectl cordon' AND 'kubectl drain' (with --ignore-daemonsets and
+      PDB-aware draining) — cordon alone does not move workloads.
+  - type: llm-rubric
+    value: The runbook addresses PDBs (verify or temporarily relax) and restores them afterward.

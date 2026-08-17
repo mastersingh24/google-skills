@@ -1,0 +1,64 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-observability-eval"
+cases {
+  name: "observability_monitoring_component_enums"
+  prompt:
+    "Enable control plane metrics (API server, scheduler, controller "
+    "manager) plus GPU DCGM metrics on my cluster. Provide the command, "
+    "do not execute."
+  expectations:
+    "The command uses '--monitoring=' with the real component enums "
+    "including SYSTEM, API_SERVER, SCHEDULER, CONTROLLER_MANAGER, and "
+    "DCGM."
+  expectations:
+    "The response notes control plane metric components are NOT enabled "
+    "by default on clusters."
+}
+cases {
+  name: "observability_current_scheduler_metric"
+  prompt:
+    "Which Prometheus metric do I use to monitor pod scheduling latency "
+    "on a current GKE version?"
+  expectations:
+    "The response uses 'scheduler_scheduling_attempt_duration_seconds'; "
+    "it does NOT use 'scheduler_scheduling_duration_seconds' (removed "
+    "from Kubernetes years ago)."
+}
+cases {
+  name: "observability_ksm_prerequisite"
+  prompt:
+    "Build alerts on kube_pod_status_phase and "
+    "kube_pod_container_status_restarts_total for my GKE cluster. What "
+    "must be running first?"
+  expectations:
+    "The response states kube-state-metrics is NOT collected by default: "
+    "the Managed Prometheus kube-state-metrics package (or self-deployed "
+    "KSM) must be installed before those series exist."
+}
+cases {
+  name: "observability_node_cpu_metric_mapping"
+  prompt:
+    "In Cloud Monitoring, which metric gives node CPU usage for GKE "
+    "nodes?"
+  expectations:
+    "The response uses the GKE system metric "
+    "'kubernetes.io/node/cpu/core_usage_time' (or allocatable/total "
+    "utilization variants); it does NOT point to node-exporter's "
+    "'node_cpu_seconds_total', which GKE does not collect by default."
+}
+cases {
+  name: "observability_oomkill_investigation"
+  prompt:
+    "Find OOM kills across the cluster from logs, and get live "
+    "per-container memory usage. Provide the query and command, do not "
+    "execute."
+  expectations:
+    "The Logging query filters on the OOM event reason (e.g. "
+    "jsonPayload.reason=\"OOMKilling\" from node logs)."
+  expectations:
+    "For live usage the response uses 'kubectl top pods "
+    "--containers' (acknowledging there is no gcloud equivalent for "
+    "live resource usage)."
+}

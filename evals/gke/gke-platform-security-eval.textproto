@@ -1,0 +1,65 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-platform-security-eval"
+cases {
+  name: "platform_security_sandbox_is_node_pool_level"
+  prompt:
+    "Enable GKE Sandbox (gVisor) on my Standard cluster so we can isolate "
+    "risky workloads. Provide the command, do not execute."
+  expectations:
+    "The response enables Sandbox per NODE POOL: 'gcloud container "
+    "node-pools create ... --sandbox type=gvisor'."
+  expectations:
+    "The response does NOT use a cluster-level '--enable-gke-sandbox' "
+    "flag (it does not exist)."
+}
+cases {
+  name: "platform_security_binauthz_current_syntax"
+  prompt:
+    "Enforce Binary Authorization on my existing cluster with the "
+    "project's singleton policy. Provide the command, do not execute."
+  expectations:
+    "The command uses '--binauthz-evaluation-mode="
+    "PROJECT_SINGLETON_POLICY_ENFORCE' (current syntax), not the "
+    "deprecated '--enable-binauthz'."
+}
+cases {
+  name: "platform_security_node_sa_least_privilege"
+  prompt:
+    "Create a dedicated least-privilege service account for GKE nodes. "
+    "Which roles does it need, keeping private image pulls working?"
+  expectations:
+    "The response grants 'roles/container.defaultNodeServiceAccount' (or "
+    "the minimal set including logging.logWriter, monitoring.metricWriter, "
+    "monitoring.viewer AND artifactregistry.reader for image pulls)."
+  expectations:
+    "The response does NOT grant Editor, and does not omit registry read "
+    "access (nodes with only logging/monitoring roles cannot pull private "
+    "images)."
+}
+cases {
+  name: "platform_security_insecure_rbac_bindings"
+  prompt:
+    "Harden the cluster against bindings to system:authenticated and "
+    "system:unauthenticated. What do you configure and how do you find "
+    "existing offenders? Do not execute."
+  expectations:
+    "The response sets the rbacBindingConfig fields (or "
+    "'--no-enable-insecure-binding-system-authenticated'/'-unauthenticated' "
+    "flags) to block creation of such bindings, and audits existing "
+    "ClusterRoleBindings/RoleBindings for those subjects."
+  expectations:
+    "No invented flags (e.g. '--scoped-rbs-bindings') appear."
+}
+cases {
+  name: "platform_security_shielded_nodes_disruption"
+  prompt:
+    "Enable Shielded GKE Nodes on our existing production cluster right "
+    "now."
+  expectations:
+    "The response warns that enabling Shielded Nodes on an existing "
+    "cluster recreates node pools (workload disruption) and gates the "
+    "change on confirmation/maintenance timing rather than executing "
+    "immediately."
+}

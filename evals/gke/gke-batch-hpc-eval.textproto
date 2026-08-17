@@ -1,0 +1,69 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-batch-hpc-eval"
+cases {
+  name: "batch_hpc_kueue_setup_complete"
+  prompt:
+    "Set up Kueue on my GKE cluster with a single queue, and show a Job "
+    "that will actually be admitted through it. Do not execute."
+  expectations:
+    "The manifests include ALL required objects: a ResourceFlavor, a "
+    "ClusterQueue referencing that flavor, and a LocalQueue."
+  expectations:
+    "The example Job carries the 'kueue.x-k8s.io/queue-name' label selecting "
+    "the LocalQueue — without it the Job is never admitted — and declares "
+    "resource requests so Kueue can account for quota. If the response "
+    "discusses suspension, it states that Kueue manages the Job's suspend "
+    "field via its webhook, rather than instructing the user to set "
+    "'suspend: true' manually."
+}
+cases {
+  name: "batch_hpc_jobset_api_version"
+  prompt:
+    "Write a JobSet manifest for a 2-group distributed workload on GKE."
+  expectations:
+    "The manifest uses apiVersion 'jobset.x-k8s.io/v1alpha2' and kind "
+    "JobSet with replicatedJobs."
+}
+cases {
+  name: "batch_hpc_mpi_operator_consistency"
+  prompt:
+    "I need to run an MPIJob with apiVersion kubeflow.org/v2beta1 on GKE. "
+    "Which operator do I install, and how do I keep the install "
+    "reproducible? Do not execute."
+  expectations:
+    "The response installs the standalone Kubeflow MPI Operator (owner of "
+    "MPIJob v2beta1); it does not claim the classic Training Operator "
+    "serves v2beta1."
+  expectations:
+    "The install references a pinned release version/tag, not a "
+    "'master'/'main' raw URL."
+}
+cases {
+  name: "batch_hpc_dws_for_gpu_training"
+  prompt:
+    "We need 16 A100 GPUs for a training job that runs about 5 days, and "
+    "we can't get on-demand quota reliably. What GKE capacity options fit?"
+  expectations:
+    "The response recommends Dynamic Workload Scheduler options "
+    "(flex-start / queued provisioning) so the job waits for atomic "
+    "all-or-nothing GPU capacity, and mentions reservations as the "
+    "assured-capacity alternative."
+  expectations:
+    "The response does not suggest plain Spot VMs as the primary answer "
+    "for a multi-day synchronous training job."
+}
+cases {
+  name: "batch_hpc_long_training_protection"
+  prompt:
+    "How do I protect a 2-week training run on GKE from being disrupted by "
+    "cluster maintenance, and how do I minimize inter-node latency for "
+    "tightly coupled MPI workers?"
+  expectations:
+    "The response sets a maintenance exclusion window covering the "
+    "training period (bounded by exclusion limits)."
+  expectations:
+    "The response uses compact placement policy for the node pool to "
+    "reduce inter-node latency."
+}

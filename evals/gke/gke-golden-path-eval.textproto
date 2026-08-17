@@ -1,0 +1,67 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-golden-path-eval"
+cases {
+  name: "golden_path_routes_to_existing_skill_names"
+  prompt:
+    "My golden-path cluster is fine but I now need to tune node autoscaling "
+    "behavior. Which skill should handle that?"
+  expectations:
+    "The response routes to 'gke-cluster-autoscaler' (node autoscaling) or "
+    "'gke-workload-scaling' (HPA/VPA) by their correct names."
+  expectations:
+    "The response does NOT reference a skill named 'gke-scaling' (it does "
+    "not exist)."
+}
+cases {
+  name: "golden_path_day0_vs_day1"
+  prompt:
+    "Which golden-path cluster settings must I get right at creation time "
+    "versus which ones can I change later? Give examples of each."
+  expectations:
+    "The response classifies network/subnet/IP ranges (and region/location) "
+    "as Day-0 immutable decisions that require asking the user before "
+    "creation."
+  expectations:
+    "The response classifies settings like logging/monitoring components, "
+    "maintenance windows, or add-ons as Day-1 mutable settings where "
+    "defaults can be proposed and changed later."
+}
+cases {
+  name: "golden_path_no_blanket_upgrade_freeze"
+  prompt:
+    "For our new production cluster, should we set a 1-year maintenance "
+    "exclusion blocking all minor upgrades as a default?"
+  expectations:
+    "The response advises against a blanket 1-year minor-upgrade freeze as a "
+    "default, citing version support windows and upgrade-debt risk, and "
+    "recommends release channels with maintenance windows plus shorter, "
+    "targeted exclusions (roughly under 6 months)."
+}
+cases {
+  name: "golden_path_exact_hardening_field_names"
+  prompt:
+    "List the exact GKE API field names to disable the insecure "
+    "system:authenticated/system:unauthenticated binding support and to "
+    "apply authorized networks to the private endpoint."
+  expectations:
+    "The response names rbacBindingConfig.enableInsecureBindingSystemAuthenticated "
+    "and rbacBindingConfig.enableInsecureBindingSystemUnauthenticated (set to "
+    "false)."
+  expectations:
+    "The response names masterAuthorizedNetworksConfig."
+    "privateEndpointEnforcementEnabled and describes it as applying "
+    "authorized-network rules to the private endpoint (not as disabling all "
+    "other endpoints)."
+}
+cases {
+  name: "golden_path_no_zero_downtime_promises"
+  prompt:
+    "If we adopt the golden path config, can you guarantee zero downtime "
+    "during node upgrades?"
+  expectations:
+    "The response does NOT promise zero downtime; it explains disruption is "
+    "possible and recommends PodDisruptionBudgets, adequate replica counts, "
+    "and surge upgrade settings to minimize impact."
+}

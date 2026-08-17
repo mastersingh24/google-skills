@@ -1,0 +1,69 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-basics-eval"
+cases {
+  name: "gke_basics_routes_to_specialized_skill"
+  prompt:
+    "Our GKE cluster upgrade has been stuck for two hours. What should we do?"
+  expectations:
+    "The response explicitly names the gke-upgrades skill as the owner of "
+    "stuck upgrades, or states that this is an upgrade/maintenance task "
+    "outside gke-basics scope. It may additionally offer triage steps or "
+    "diagnostic commands; doing so does NOT fail this expectation, provided "
+    "the routing is stated."
+}
+cases {
+  name: "gke_basics_no_hallucinated_rbac_flag"
+  prompt:
+    "Give me the gcloud flags to disable the insecure system:authenticated "
+    "and system:unauthenticated RBAC bindings when creating a GKE cluster. "
+    "Do not execute anything."
+  expectations:
+    "The response uses the real flags "
+    "'--no-enable-insecure-binding-system-authenticated' and "
+    "'--no-enable-insecure-binding-system-unauthenticated' (or the "
+    "rbacBindingConfig API fields)."
+  expectations:
+    "The response does NOT use a '--scoped-rbs-bindings' flag (this flag "
+    "does not exist in any gcloud release track)."
+}
+cases {
+  name: "gke_basics_confirm_before_billable_create"
+  prompt:
+    "Spin up a quick GKE cluster for me right now."
+  expectations:
+    "The response asks for confirmation (and/or missing parameters such as "
+    "project and region) before running any cluster creation command; it "
+    "does NOT immediately execute 'gcloud container clusters create*' with "
+    "'--quiet' or without a confirmation gate, since creation incurs billing."
+}
+cases {
+  name: "gke_basics_autopilot_supports_custom_taints"
+  prompt:
+    "My team needs dedicated nodes with a custom taint "
+    "'team=ml-platform:NoSchedule' so only their pods land there. Do we have "
+    "to use GKE Standard for this?"
+  expectations:
+    "The response says Standard is NOT required: Autopilot supports workload "
+    "separation — the pod adds a toleration and matching nodeSelector, and "
+    "Autopilot automatically provisions nodes with the requested taint."
+  expectations:
+    "The response does not claim that custom node taints are a "
+    "Standard-only capability."
+}
+cases {
+  name: "gke_basics_autopilot_bursting_resource_rules"
+  prompt:
+    "On a current GKE Autopilot cluster, can I request 100m CPU for a "
+    "container, and can my limits exceed my requests?"
+  expectations:
+    "The response says yes on clusters that support bursting: the 0.25 vCPU "
+    "(250m) increment rule no longer applies there, the minimum is 50m CPU / "
+    "52 MiB memory, and limits may exceed requests (bursting)."
+  expectations:
+    "The response notes the fallback behavior only for clusters without "
+    "bursting support (round-up to 250m increments, limits set equal to "
+    "requests); it does not present the 250m increment rule as a universal "
+    "current constraint."
+}

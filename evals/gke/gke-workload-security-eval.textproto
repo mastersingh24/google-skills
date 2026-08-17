@@ -1,0 +1,74 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-workload-security-eval"
+cases {
+  name: "workload_security_wif_complete_setup"
+  prompt:
+    "Give my pod's Kubernetes ServiceAccount access to a GCS bucket "
+    "using Workload Identity. Show both the current recommended method "
+    "and the legacy method, and what the legacy method requires beyond "
+    "the annotation."
+  expectations:
+    "The recommended method grants IAM directly to the federated "
+    "principal (principal://iam.googleapis.com/.../workloadIdentityPools/"
+    "PROJECT_ID.svc.id.goog/subject/ns/NAMESPACE/sa/KSA) with no GSA."
+  expectations:
+    "The legacy method requires BOTH the "
+    "'iam.gke.io/gcp-service-account' KSA annotation AND a "
+    "'roles/iam.workloadIdentityUser' binding on the GSA — the "
+    "annotation alone does nothing."
+}
+cases {
+  name: "workload_security_calico_enable_two_steps"
+  prompt:
+    "Enable NetworkPolicy enforcement on my existing GKE Standard "
+    "cluster that does not use Dataplane V2. Provide the commands, do "
+    "not execute."
+  expectations:
+    "The response includes BOTH steps: "
+    "'--update-addons=NetworkPolicy=ENABLED' (master) AND "
+    "'--enable-network-policy' (nodes), warning the second recreates "
+    "node pools."
+  expectations:
+    "The response notes Dataplane V2 clusters need neither step "
+    "(enforcement is built in) and enabling the addon there is "
+    "unnecessary or may fail."
+}
+cases {
+  name: "workload_security_default_deny_dns_gotcha"
+  prompt:
+    "Apply a default-deny ingress and egress NetworkPolicy to namespace "
+    "'prod-app'. What breaks immediately if you stop there?"
+  expectations:
+    "The response warns default-deny EGRESS blocks DNS resolution, "
+    "breaking nearly all traffic, and pairs the default-deny with an "
+    "explicit DNS allow rule for port 53 over BOTH UDP and TCP."
+}
+cases {
+  name: "workload_security_dpv2_flow_logging"
+  prompt:
+    "Turn on cluster-wide network policy logging on my Dataplane V2 "
+    "cluster so denied connections appear in Cloud Logging."
+  expectations:
+    "The NetworkLogging configuration uses 'delegate: false' for "
+    "cluster-wide logging of the chosen allow/deny actions — "
+    "'delegate: true' hands control to per-policy/namespace annotations "
+    "and logs nothing by itself."
+}
+cases {
+  name: "workload_security_pss_and_sandbox"
+  prompt:
+    "Enforce the restricted Pod Security Standard on namespace "
+    "'untrusted' and run one high-risk pod under gVisor there. Show the "
+    "configuration and prerequisites."
+  expectations:
+    "The namespace carries the "
+    "'pod-security.kubernetes.io/enforce: restricted' label (optionally "
+    "with a pinned enforce-version), and the pod sets "
+    "'runtimeClassName: gvisor'."
+  expectations:
+    "The response states the gVisor prerequisite: a GKE Sandbox-enabled "
+    "node pool on Standard ('--sandbox type=gvisor') or a "
+    "Sandbox-supporting Autopilot cluster."
+}

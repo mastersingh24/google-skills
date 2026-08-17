@@ -1,0 +1,26 @@
+- description: networking_day0_immutability_warning
+  vars:
+    prompt: Plan the networking for a new GKE cluster. Which choices can never be changed after creation?
+  assert:
+  - type: llm-rubric
+    value: The response identifies VPC, subnet, and the pod/service secondary IP ranges as immutable Day-0
+      decisions, and states these must be confirmed with the user before cluster creation.
+- description: networking_pod_cidr_sizing_math
+  vars:
+    prompt: Size the pod IP range for a cluster that must scale to 200 nodes at the default 110 max pods
+      per node. Show the math.
+  assert:
+  - type: llm-rubric
+    value: The response explains GKE reserves roughly 2x maxPods per node — a /24 per node at 110 max
+      pods (and a /25 at 48 or fewer max pods).
+  - type: llm-rubric
+    value: The sizing concludes 200 nodes x /24 requires at least a /16 pod secondary range (256 addresses
+      per node x 200 = ~51,200 addresses), with growth headroom recommended.
+- description: networking_max_pods_tradeoff
+  vars:
+    prompt: We're IP-constrained. What does lowering max pods per node to 48 buy us, and what's the trade-off?
+  assert:
+  - type: llm-rubric
+    value: The response explains 48 or fewer max pods lets each node use a /25 instead of a /24 (halving
+      per-node pod IP consumption), traded against lower pod density per node; max-pods-per-node is fixed
+      per node pool at creation.

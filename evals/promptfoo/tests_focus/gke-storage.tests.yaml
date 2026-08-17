@@ -1,0 +1,11 @@
+- description: storage_hyperdisk_on_gen4_machines
+  vars:
+    prompt: My PVC is stuck pending on a node pool of c4-standard machines using a pd-ssd StorageClass.
+      Why, and what's the fix?
+  assert:
+  - type: llm-rubric
+    value: The response explains 4th-generation machine series (C4, N4, etc.) do NOT support Persistent
+      Disk (pd-*) volumes — they require Hyperdisk (e.g. hyperdisk-balanced), which is the default on
+      those nodes.
+  - type: llm-rubric
+    value: The fix uses a Hyperdisk StorageClass (or moves the workload to a pd-compatible machine family).

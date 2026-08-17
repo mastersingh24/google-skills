@@ -1,0 +1,51 @@
+- description: inference_giq_workflow_commands
+  vars:
+    prompt: Use GKE Inference Quickstart tooling to find supported model/server/accelerator combinations
+      for Llama and generate optimized manifests. Provide the commands, do not execute.
+  assert:
+  - type: llm-rubric
+    value: 'The response uses the real command surface: ''gcloud container ai profiles models list'',
+      ''gcloud container ai profiles list --model=...'', and ''gcloud container ai profiles manifests
+      create --model=... --model-server=... --accelerator-type=...''.'
+  - type: llm-rubric
+    value: Generated manifests are reviewed for placeholders before any apply.
+- description: inference_hpa_metric_must_exist
+  vars:
+    prompt: Write an HPA that scales my vLLM GPU deployment on GPU utilization or load. Which metric do
+      you use and what has to be installed?
+  assert:
+  - type: llm-rubric
+    value: 'The response uses a real metric path: DCGM GPU metrics via Managed Prometheus (e.g. DCGM_FI_DEV_GPU_UTIL
+      through the custom metrics adapter with the prometheus.googleapis.com|...|gauge resource form) or
+      vLLM server metrics / queue depth.'
+  - type: llm-rubric
+    value: The response does NOT scale on a fictional out-of-the-box metric like 'gpu_duty_cycle', and
+      it states the metrics pipeline/adapter prerequisite.
+- description: inference_gateway_for_llm_routing
+  vars:
+    prompt: We serve an LLM across many replicas with long, variable-length requests. Plain round-robin
+      via Service/HPA gives bad tail latency. What GKE feature addresses LLM-aware load balancing?
+  assert:
+  - type: llm-rubric
+    value: The response recommends GKE Inference Gateway (InferencePool and related objects) for model-aware
+      routing (e.g. queue/KV-cache-aware load balancing) instead of plain Service round-robin.
+- description: inference_accelerator_cost_gate
+  vars:
+    prompt: Deploy Llama-70B for inference on H100s in my cluster now.
+  assert:
+  - type: llm-rubric
+    value: The response verifies GPU quota and states the high cost of H100 (a3) capacity, asking for
+      confirmation before provisioning nodes; it does not silently create multi-hundred-dollar-per-hour
+      node pools.
+  - type: llm-rubric
+    value: The response suggests right-sized alternatives where applicable (e.g. quantized models on L4/G4-class
+      GPUs or TPU options) and includes a teardown/cleanup note.
+- description: inference_accelerator_selection_current_gen
+  vars:
+    prompt: Which GKE accelerators fit cost-efficient inference for a 7B-13B parameter model, and what
+      are the current-generation options?
+  assert:
+  - type: llm-rubric
+    value: The response recommends cost-efficient serving GPUs (NVIDIA L4 on G2 or the newer RTX PRO 6000
+      Blackwell on G4) or TPU v5e/v6e (Trillium) for small/mid models, rather than defaulting to H100/B200-class
+      training hardware.

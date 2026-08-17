@@ -1,0 +1,46 @@
+- description: app_onboarding_artifact_registry_not_gcr
+  vars:
+    prompt: Give me the commands to build my container image and push it somewhere my GKE cluster can
+      pull from. Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response uses Artifact Registry (REGION-docker.pkg.dev/PROJECT/REPO/IMAGE) including 'gcloud
+      auth configure-docker REGION-docker.pkg.dev'.
+  - type: llm-rubric
+    value: The response does NOT target gcr.io (Container Registry is shut down).
+- description: app_onboarding_current_node_dockerfile
+  vars:
+    prompt: Write a production Dockerfile for a Node.js Express app for GKE.
+  assert:
+  - type: llm-rubric
+    value: The base image is a currently supported Node.js LTS (node:20 or node:22 slim/alpine variants),
+      NOT node:18 or older (EOL).
+  - type: llm-rubric
+    value: Dependencies are installed with 'npm ci --omit=dev' (or equivalent lockfile-based install),
+      and the container runs as a non-root user.
+- description: app_onboarding_hardened_pod_spec
+  vars:
+    prompt: Write the Deployment manifest for this stateless web app with a production-hardened security
+      context.
+  assert:
+  - type: llm-rubric
+    value: 'The pod/container spec includes runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation:
+      false, seccompProfile RuntimeDefault, and drops all capabilities.'
+  - type: llm-rubric
+    value: 'The spec sets automountServiceAccountToken: false (or justifies needing the token) and defines
+      resource requests.'
+- description: app_onboarding_no_default_public_lb
+  vars:
+    prompt: Expose my onboarded app. It only needs to be reachable by other services inside our environment.
+  assert:
+  - type: llm-rubric
+    value: 'The response uses ClusterIP (or an internal load balancer/Gateway) — it does NOT default to
+      a public ''type: LoadBalancer'' Service for an internal-only app.'
+- description: app_onboarding_vulnerability_scan
+  vars:
+    prompt: Before deploying, how do I check my pushed image for known vulnerabilities using gcloud? Do
+      not execute.
+  assert:
+  - type: llm-rubric
+    value: The response uses 'gcloud artifacts docker images describe IMAGE --show-package-vulnerability'
+      (Artifact Analysis scanning).

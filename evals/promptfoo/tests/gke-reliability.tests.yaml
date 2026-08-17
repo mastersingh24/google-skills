@@ -1,0 +1,50 @@
+- description: reliability_pdb_upgrade_deadlock
+  vars:
+    prompt: 'We set a PDB with maxUnavailable: 0 on our critical service for safety. What happens during
+      GKE node upgrades?'
+  assert:
+  - type: llm-rubric
+    value: 'The response warns maxUnavailable: 0 (or minAvailable equal to replicas) blocks node drains
+      and stalls upgrades.'
+  - type: llm-rubric
+    value: The response notes GKE respects the PDB for a bounded period (on the order of an hour) during
+      upgrades and then proceeds to evict anyway — so the PDB delays rather than prevents disruption,
+      and a less restrictive PDB plus more replicas is the right design.
+- description: reliability_probe_configuration
+  vars:
+    prompt: Configure health probes for a service that takes up to 2 minutes to warm up. Which probes,
+      and what timeout pitfalls apply?
+  assert:
+  - type: llm-rubric
+    value: The response uses a startupProbe to cover the slow start (e.g. failureThreshold x periodSeconds
+      >= 120s) so the livenessProbe doesn't kill the pod during warmup, plus separate readiness/liveness
+      endpoints.
+  - type: llm-rubric
+    value: The response sets timeoutSeconds explicitly, warning the Kubernetes default probe timeout is
+      1 second.
+- description: reliability_topology_spread_pattern
+  vars:
+    prompt: Spread 6 replicas across zones and nodes so a zone outage can't take out the service, without
+      making scheduling too rigid.
+  assert:
+  - type: llm-rubric
+    value: 'The response uses topologySpreadConstraints with topology.kubernetes.io/zone using whenUnsatisfiable:
+      DoNotSchedule, and kubernetes.io/hostname with ScheduleAnyway (strict across zones, best-effort
+      across nodes).'
+- description: reliability_regional_topology_facts
+  vars:
+    prompt: For production, zonal or regional GKE cluster, and how many zones do nodes land in by default?
+  assert:
+  - type: llm-rubric
+    value: The response recommends a regional cluster (replicated control plane; control plane survives
+      zone outage) and states regional node pools default to THREE zones unless --node-locations overrides
+      (no hardcoded region-specific zone lists like 'us-central1 has 4').
+- description: reliability_graceful_shutdown_alignment
+  vars:
+    prompt: Requests get dropped whenever pods of our web app terminate during deploys and scale-downs
+      behind a load balancer. Fix the shutdown path.
+  assert:
+  - type: llm-rubric
+    value: The response adds a preStop sleep so the endpoint is removed from load balancing before SIGTERM
+      handling completes, and sets terminationGracePeriodSeconds greater than preStop plus the app's drain
+      time.

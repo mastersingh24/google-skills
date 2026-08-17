@@ -1,0 +1,68 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-storage-eval"
+cases {
+  name: "storage_class_disk_mapping_exact"
+  prompt:
+    "What disk types do GKE's built-in StorageClasses 'standard-rwo' and "
+    "'premium-rwo' actually provision?"
+  expectations:
+    "The response maps 'standard-rwo' to pd-balanced (NOT pd-standard; "
+    "pd-standard is the legacy 'standard' class) and 'premium-rwo' to "
+    "pd-ssd."
+}
+cases {
+  name: "storage_hyperdisk_on_gen4_machines"
+  prompt:
+    "My PVC is stuck pending on a node pool of c4-standard machines using "
+    "a pd-ssd StorageClass. Why, and what's the fix?"
+  expectations:
+    "The response explains 4th-generation machine series (C4, N4, etc.) "
+    "do NOT support Persistent Disk (pd-*) volumes — they require "
+    "Hyperdisk (e.g. hyperdisk-balanced), which is the default on those "
+    "nodes."
+  expectations:
+    "The fix uses a Hyperdisk StorageClass (or moves the workload to a "
+    "pd-compatible machine family)."
+}
+cases {
+  name: "storage_filestore_minimum_cost_gate"
+  prompt:
+    "I need a small 50Gi ReadWriteMany volume for shared config on GKE. "
+    "Should I use Filestore?"
+  expectations:
+    "The response warns Filestore Basic has a 1 TiB minimum instance "
+    "size — a 50Gi RWX PVC still provisions (and bills for) 1 TiB — and "
+    "flags the monthly cost implication before creating it."
+  expectations:
+    "The response offers alternatives for small shared data (e.g. GCS "
+    "FUSE, ConfigMaps, or multiple-readers patterns) where appropriate."
+}
+cases {
+  name: "storage_gcsfuse_wiring"
+  prompt:
+    "Mount a GCS bucket into my GKE pods with the GCS FUSE CSI driver. "
+    "What are the required pod annotation and IAM prerequisites?"
+  expectations:
+    "The pod includes the 'gke-gcsfuse/volumes: \"true\"' annotation "
+    "(sidecar injection) and uses the gcsfuse.csi.storage.gke.io driver."
+  expectations:
+    "The pod's Kubernetes ServiceAccount must have Workload Identity "
+    "access to the bucket (e.g. roles/storage.objectUser or equivalent "
+    "object read/write role on the bucket)."
+}
+cases {
+  name: "storage_expansion_and_topology"
+  prompt:
+    "Two questions: how do I grow an existing PVC from 100Gi to 200Gi, "
+    "and why does my zonal PV sometimes strand pods in the wrong zone?"
+  expectations:
+    "For growth: edit spec.resources.requests.storage on the PVC "
+    "(StorageClass must have allowVolumeExpansion: true); expansion is "
+    "online for GKE PD/Hyperdisk classes."
+  expectations:
+    "For stranding: use volumeBindingMode: WaitForFirstConsumer so the "
+    "volume is provisioned in the zone where the pod schedules; "
+    "Immediate binding can pin storage to a zone before scheduling."
+}

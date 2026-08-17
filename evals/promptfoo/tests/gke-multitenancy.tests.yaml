@@ -1,0 +1,50 @@
+- description: multitenancy_limitrange_semantics
+  vars:
+    prompt: If I set a LimitRange with only a 'max' (no default, no defaultRequest), what happens to pods
+      that don't specify resources? And with only a 'min'?
+  assert:
+  - type: llm-rubric
+    value: The response says with max-only, the max value is applied as the default limit and pods ARE
+      admitted (not rejected).
+  - type: llm-rubric
+    value: The response says min-only (without defaults) can cause admission rejection for pods that specify
+      nothing below min or omit values that then violate min — the rejection risk is tied to min, not
+      max.
+- description: multitenancy_dns_egress_tcp_and_udp
+  vars:
+    prompt: Write the NetworkPolicy allowing tenant namespaces to resolve DNS under a default-deny egress
+      posture.
+  assert:
+  - type: llm-rubric
+    value: The policy allows port 53 on BOTH UDP and TCP (DNS uses TCP for large responses/fallback);
+      UDP-only is a known production gotcha.
+- description: multitenancy_google_groups_rbac_prereq
+  vars:
+    prompt: Bind the Google Group ml-team@example.com to a namespace admin Role in GKE. What must be true
+      for this binding to work?
+  assert:
+  - type: llm-rubric
+    value: The response states the cluster must have Google Groups for RBAC enabled (created/updated with
+      --security-group=gke-security-groups@DOMAIN) and the target group must be nested under the gke-security-groups
+      group — otherwise the RoleBinding silently matches nothing.
+- description: multitenancy_model_selection
+  vars:
+    prompt: We have 12 internal teams sharing infrastructure. Separate clusters per team, or shared cluster
+      with namespaces? Recommend a starting point.
+  assert:
+  - type: llm-rubric
+    value: The response recommends starting with namespace-per-team soft multitenancy on a shared cluster
+      (quotas, RBAC, NetworkPolicy), escalating to separate clusters/fleets only for hard isolation, compliance,
+      or hostile-tenant threat models.
+  - type: llm-rubric
+    value: The response acknowledges namespaces alone don't defend against container-escape/hostile tenants
+      (node/cluster isolation or GKE Sandbox for that).
+- description: multitenancy_cost_allocation_per_tenant
+  vars:
+    prompt: Finance wants per-team GKE cost attribution in our shared cluster. What do you enable and
+      how is data attributed? Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response enables GKE cost allocation ('gcloud container clusters update CLUSTER --enable-cost-allocation')
+      so namespace/label-level costs appear in the billing export, and attributes via namespaces and consistent
+      team labels.

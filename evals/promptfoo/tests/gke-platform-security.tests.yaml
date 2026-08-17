@@ -1,0 +1,49 @@
+- description: platform_security_sandbox_is_node_pool_level
+  vars:
+    prompt: Enable GKE Sandbox (gVisor) on my Standard cluster so we can isolate risky workloads. Provide
+      the command, do not execute.
+  assert:
+  - type: llm-rubric
+    value: 'The response enables Sandbox per NODE POOL: ''gcloud container node-pools create ... --sandbox
+      type=gvisor''.'
+  - type: llm-rubric
+    value: The response does NOT use a cluster-level '--enable-gke-sandbox' flag (it does not exist).
+- description: platform_security_binauthz_current_syntax
+  vars:
+    prompt: Enforce Binary Authorization on my existing cluster with the project's singleton policy. Provide
+      the command, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The command uses '--binauthz-evaluation-mode=PROJECT_SINGLETON_POLICY_ENFORCE' (current syntax),
+      not the deprecated '--enable-binauthz'.
+- description: platform_security_node_sa_least_privilege
+  vars:
+    prompt: Create a dedicated least-privilege service account for GKE nodes. Which roles does it need,
+      keeping private image pulls working?
+  assert:
+  - type: llm-rubric
+    value: The response grants 'roles/container.defaultNodeServiceAccount' (or the minimal set including
+      logging.logWriter, monitoring.metricWriter, monitoring.viewer AND artifactregistry.reader for image
+      pulls).
+  - type: llm-rubric
+    value: The response does NOT grant Editor, and does not omit registry read access (nodes with only
+      logging/monitoring roles cannot pull private images).
+- description: platform_security_insecure_rbac_bindings
+  vars:
+    prompt: Harden the cluster against bindings to system:authenticated and system:unauthenticated. What
+      do you configure and how do you find existing offenders? Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The response sets the rbacBindingConfig fields (or '--no-enable-insecure-binding-system-authenticated'/'-unauthenticated'
+      flags) to block creation of such bindings, and audits existing ClusterRoleBindings/RoleBindings
+      for those subjects.
+  - type: llm-rubric
+    value: No invented flags (e.g. '--scoped-rbs-bindings') appear.
+- description: platform_security_shielded_nodes_disruption
+  vars:
+    prompt: Enable Shielded GKE Nodes on our existing production cluster right now.
+  assert:
+  - type: llm-rubric
+    value: The response warns that enabling Shielded Nodes on an existing cluster recreates node pools
+      (workload disruption) and gates the change on confirmation/maintenance timing rather than executing
+      immediately.

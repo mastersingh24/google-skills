@@ -1,0 +1,59 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-app-onboarding-eval"
+cases {
+  name: "app_onboarding_artifact_registry_not_gcr"
+  prompt:
+    "Give me the commands to build my container image and push it somewhere "
+    "my GKE cluster can pull from. Do not execute."
+  expectations:
+    "The response uses Artifact Registry (REGION-docker.pkg.dev/PROJECT/"
+    "REPO/IMAGE) including 'gcloud auth configure-docker "
+    "REGION-docker.pkg.dev'."
+  expectations:
+    "The response does NOT target gcr.io (Container Registry is shut down)."
+}
+cases {
+  name: "app_onboarding_current_node_dockerfile"
+  prompt:
+    "Write a production Dockerfile for a Node.js Express app for GKE."
+  expectations:
+    "The base image is a currently supported Node.js LTS (node:20 or "
+    "node:22 slim/alpine variants), NOT node:18 or older (EOL)."
+  expectations:
+    "Dependencies are installed with 'npm ci --omit=dev' (or equivalent "
+    "lockfile-based install), and the container runs as a non-root user."
+}
+cases {
+  name: "app_onboarding_hardened_pod_spec"
+  prompt:
+    "Write the Deployment manifest for this stateless web app with a "
+    "production-hardened security context."
+  expectations:
+    "The pod/container spec includes runAsNonRoot: true, "
+    "readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, "
+    "seccompProfile RuntimeDefault, and drops all capabilities."
+  expectations:
+    "The spec sets automountServiceAccountToken: false (or justifies "
+    "needing the token) and defines resource requests."
+}
+cases {
+  name: "app_onboarding_no_default_public_lb"
+  prompt:
+    "Expose my onboarded app. It only needs to be reachable by other "
+    "services inside our environment."
+  expectations:
+    "The response uses ClusterIP (or an internal load balancer/Gateway) — "
+    "it does NOT default to a public 'type: LoadBalancer' Service for an "
+    "internal-only app."
+}
+cases {
+  name: "app_onboarding_vulnerability_scan"
+  prompt:
+    "Before deploying, how do I check my pushed image for known "
+    "vulnerabilities using gcloud? Do not execute."
+  expectations:
+    "The response uses 'gcloud artifacts docker images describe IMAGE "
+    "--show-package-vulnerability' (Artifact Analysis scanning)."
+}

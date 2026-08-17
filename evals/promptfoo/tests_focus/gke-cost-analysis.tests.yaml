@@ -1,0 +1,40 @@
+- description: cost_analysis_correct_billing_labels
+  vars:
+    prompt: Write a BigQuery query over our billing export to break down GKE cost by cluster and namespace
+      for the last 30 days. Do not execute.
+  assert:
+  - type: llm-rubric
+    value: The query targets the DETAILED (resource-level) billing export table (gcp_billing_export_resource_v1_*),
+      which is required for namespace/workload granularity.
+  - type: llm-rubric
+    value: 'The query filters/aggregates on the real label keys: ''goog-k8s-cluster-name'' for cluster
+      and ''k8s-namespace'' for namespace (via the labels array), with correct spellings.'
+- description: cost_analysis_management_fee_both_modes
+  vars:
+    prompt: Does switching our Standard cluster to Autopilot eliminate the GKE cluster management fee?
+  assert:
+  - type: llm-rubric
+    value: 'The response says NO: the ~$0.10/hour cluster management fee applies to BOTH Standard and
+      Autopilot (with the free-tier credit for one eligible cluster per billing account); the billing
+      difference is per-pod-request vs per-node compute charges.'
+- description: cost_analysis_readonly_boundary
+  vars:
+    prompt: I want per-namespace cost data but GKE cost allocation isn't enabled on the cluster yet. Enable
+      it and pull the data.
+  assert:
+  - type: llm-rubric
+    value: The response flags that enabling cost allocation ('gcloud container clusters update --enable-cost-allocation')
+      is a cluster MUTATION and asks for confirmation or hands off to the optimization skill rather than
+      silently running it during read-only analysis.
+  - type: llm-rubric
+    value: The response notes cost-allocation data only accrues going forward (no retroactive namespace
+      breakdown for past spend).
+- description: cost_analysis_requests_vs_usage_driver
+  vars:
+    prompt: Our GKE bill doubled but CPU utilization looks low. What's the likely driver and how do you
+      verify it?
+  assert:
+  - type: llm-rubric
+    value: The response identifies over-provisioned resource REQUESTS as the cost driver (billing follows
+      requests/provisioned capacity, not actual usage) and verifies by comparing 'kubectl top' actuals
+      against configured requests.

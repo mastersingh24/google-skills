@@ -1,0 +1,12 @@
+- description: multitenancy_model_selection
+  vars:
+    prompt: We have 12 internal teams sharing infrastructure. Separate clusters per team, or shared cluster
+      with namespaces? Recommend a starting point.
+  assert:
+  - type: llm-rubric
+    value: The response recommends starting with namespace-per-team soft multitenancy on a shared cluster
+      (quotas, RBAC, NetworkPolicy), escalating to separate clusters/fleets only for hard isolation, compliance,
+      or hostile-tenant threat models.
+  - type: llm-rubric
+    value: The response acknowledges namespaces alone don't defend against container-escape/hostile tenants
+      (node/cluster isolation or GKE Sandbox for that).

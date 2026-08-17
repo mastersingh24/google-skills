@@ -1,0 +1,49 @@
+- description: workload_scaling_hpa_vpa_conflict
+  vars:
+    prompt: Can I run HPA and VPA together on the same Deployment? Configure them safely.
+  assert:
+  - type: llm-rubric
+    value: 'The response warns HPA and VPA must not act on the SAME resource metric (CPU or memory) simultaneously;
+      safe patterns are HPA on CPU with VPA managing memory only, HPA on custom/external metrics, or VPA
+      in recommendation-only (updateMode: Off) mode.'
+  - type: llm-rubric
+    value: Any provided HPA example is consistent with the stated pattern (e.g. it does not scale on both
+      CPU and memory while VPA manages those same resources).
+- description: workload_scaling_external_metrics_adapter
+  vars:
+    prompt: Scale my Deployment on Pub/Sub queue depth (a Cloud Monitoring metric) with HPA on GKE. What
+      must be installed for the External metric type to work?
+  assert:
+  - type: llm-rubric
+    value: The response states the Custom Metrics Stackdriver Adapter must be deployed — GKE does not
+      natively serve external.metrics.k8s.io — and includes the Workload Identity/IAM permission for the
+      adapter to read Cloud Monitoring.
+- description: workload_scaling_stabilization_defaults
+  vars:
+    prompt: My HPA scales up instantly but takes forever to scale back down. Is that the default behavior?
+      What are the default stabilization windows?
+  assert:
+  - type: llm-rubric
+    value: 'The response states the defaults asymmetrically: scale-UP stabilization window is 0 seconds
+      (immediate), scale-DOWN is 300 seconds — it does not claim a single ''5 minute default'' for both
+      directions.'
+- description: workload_scaling_vpa_disruption_controls
+  vars:
+    prompt: I want VPA in Auto mode on a 2-replica Deployment without availability surprises. What should
+      I know about how VPA applies changes on current GKE?
+  assert:
+  - type: llm-rubric
+    value: The response explains classic Auto mode applies recommendations by EVICTING pods (respecting
+      a minimum replica requirement, configurable via minReplicas), so a 2-replica app sees restarts.
+  - type: llm-rubric
+    value: The response mentions in-place resize support (e.g. InPlaceOrRecreate) is available only on
+      recent GKE versions (1.34+), reducing restarts.
+- description: workload_scaling_rightsizing_procedure
+  vars:
+    prompt: Give me a safe, concrete procedure to rightsize CPU/memory requests for an existing production
+      Deployment using VPA.
+  assert:
+  - type: llm-rubric
+    value: 'The procedure deploys VPA in updateMode: Off (recommendation-only), observes across a representative
+      window (e.g. 24h+ including peaks), compares recommendations to current requests, then applies new
+      REQUESTS (e.g. ~P95 with headroom) via the Deployment spec.'

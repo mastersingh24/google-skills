@@ -1,0 +1,29 @@
+- description: observability_monitoring_component_enums
+  vars:
+    prompt: Enable control plane metrics (API server, scheduler, controller manager) plus GPU DCGM metrics
+      on my cluster. Provide the command, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The command uses '--monitoring=' with the real component enums including SYSTEM, API_SERVER,
+      SCHEDULER, CONTROLLER_MANAGER, and DCGM.
+  - type: llm-rubric
+    value: The response notes control plane metric components are NOT enabled by default on clusters.
+- description: observability_ksm_prerequisite
+  vars:
+    prompt: Build alerts on kube_pod_status_phase and kube_pod_container_status_restarts_total for my
+      GKE cluster. What must be running first?
+  assert:
+  - type: llm-rubric
+    value: 'The response states kube-state-metrics is NOT collected by default: the Managed Prometheus
+      kube-state-metrics package (or self-deployed KSM) must be installed before those series exist.'
+- description: observability_oomkill_investigation
+  vars:
+    prompt: Find OOM kills across the cluster from logs, and get live per-container memory usage. Provide
+      the query and command, do not execute.
+  assert:
+  - type: llm-rubric
+    value: The Logging query filters on the OOM event reason (e.g. jsonPayload.reason="OOMKilling" from
+      node logs).
+  - type: llm-rubric
+    value: For live usage the response uses 'kubectl top pods --containers' (acknowledging there is no
+      gcloud equivalent for live resource usage).

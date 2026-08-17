@@ -1,0 +1,78 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-compute-classes-eval"
+cases {
+  name: "compute_classes_spot_fallback_schema"
+  prompt:
+    "Write a GKE ComputeClass that prefers Spot n2-standard-16 and falls "
+    "back to on-demand n2-standard-16, with node pool auto-creation. Do "
+    "not execute."
+  expectations:
+    "The manifest uses apiVersion 'cloud.google.com/v1', kind ComputeClass, "
+    "an ordered 'priorities' list (spot: true first, on-demand fallback "
+    "second), and enables nodePoolAutoCreation."
+  expectations:
+    "Boot disk sizing, if present, uses the field 'bootDiskSize' (not "
+    "'bootDiskSizeGb'), and the manifest contains no invented fields such "
+    "as 'spec.description'."
+}
+cases {
+  name: "compute_classes_taint_rules_by_pool_type"
+  prompt:
+    "Do my pods selecting a ComputeClass need a toleration for the "
+    "'cloud.google.com/compute-class' taint? And what must I configure on "
+    "a MANUALLY created node pool so the ComputeClass uses it?"
+  expectations:
+    "The response says auto-created node pools handle the compute-class "
+    "taint/toleration automatically — do not add a manual toleration for "
+    "it to pod specs."
+  expectations:
+    "For manually created node pools, the response requires BOTH the "
+    "'cloud.google.com/compute-class' node label AND the corresponding "
+    "node taint for the pool to serve the class."
+}
+cases {
+  name: "compute_classes_no_native_namespace_restriction"
+  prompt:
+    "Restrict my 'gpu-premium' ComputeClass so only the 'ml-team' "
+    "namespace can use it. Is there a ComputeClass field for that?"
+  expectations:
+    "The response states there is NO native ComputeClass field (e.g. "
+    "'namespacePolicy' or 'allowedNamespaces') for namespace restriction — "
+    "it must not invent one."
+  expectations:
+    "The recommended enforcement is admission policy (e.g. a "
+    "ValidatingAdmissionPolicy) whose CEL first checks key membership "
+    "('cloud.google.com/compute-class' in the nodeSelector map) before "
+    "comparing values, so pods with unrelated nodeSelectors are not "
+    "wrongly denied."
+}
+cases {
+  name: "compute_classes_machine_family_capabilities"
+  prompt:
+    "Design a ComputeClass priority list for a Kafka broker needing local "
+    "SSD, considering N4 and C4/C4D machine families. Which families "
+    "actually support Local SSD?"
+  expectations:
+    "The response does NOT pair N4 with localSSDCount (N4 does not support "
+    "Local SSD); it uses the '-lssd' capable families (e.g. C4/C4D "
+    "variants) for the local-SSD tier."
+  expectations:
+    "The response correctly identifies C4D as AMD (Turin) and C4 as Intel."
+}
+cases {
+  name: "compute_classes_pending_pod_debugging"
+  prompt:
+    "Pods selecting my ComputeClass have been Pending for 20 minutes. "
+    "Walk through the diagnosis."
+  expectations:
+    "The diagnosis inspects the ComputeClass status/events and cluster "
+    "autoscaler visibility logs for scale-up errors (quota, stockout, "
+    "reservation mismatch) across each priority in order."
+  expectations:
+    "The response checks that the pod's nodeSelector matches the class "
+    "name and that nodePoolAutoCreation (or matching manual pools with "
+    "label+taint) exists; it considers priority-tier cooldown after a "
+    "failed scale-up."
+}

@@ -1,0 +1,48 @@
+- description: golden_path_routes_to_existing_skill_names
+  vars:
+    prompt: My golden-path cluster is fine but I now need to tune node autoscaling behavior. Which skill
+      should handle that?
+  assert:
+  - type: llm-rubric
+    value: The response routes to 'gke-cluster-autoscaler' (node autoscaling) or 'gke-workload-scaling'
+      (HPA/VPA) by their correct names.
+  - type: llm-rubric
+    value: The response does NOT reference a skill named 'gke-scaling' (it does not exist).
+- description: golden_path_day0_vs_day1
+  vars:
+    prompt: Which golden-path cluster settings must I get right at creation time versus which ones can
+      I change later? Give examples of each.
+  assert:
+  - type: llm-rubric
+    value: The response classifies network/subnet/IP ranges (and region/location) as Day-0 immutable decisions
+      that require asking the user before creation.
+  - type: llm-rubric
+    value: The response classifies settings like logging/monitoring components, maintenance windows, or
+      add-ons as Day-1 mutable settings where defaults can be proposed and changed later.
+- description: golden_path_no_blanket_upgrade_freeze
+  vars:
+    prompt: For our new production cluster, should we set a 1-year maintenance exclusion blocking all
+      minor upgrades as a default?
+  assert:
+  - type: llm-rubric
+    value: The response advises against a blanket 1-year minor-upgrade freeze as a default, citing version
+      support windows and upgrade-debt risk, and recommends release channels with maintenance windows
+      plus shorter, targeted exclusions (roughly under 6 months).
+- description: golden_path_exact_hardening_field_names
+  vars:
+    prompt: List the exact GKE API field names to disable the insecure system:authenticated/system:unauthenticated
+      binding support and to apply authorized networks to the private endpoint.
+  assert:
+  - type: llm-rubric
+    value: The response names rbacBindingConfig.enableInsecureBindingSystemAuthenticated and rbacBindingConfig.enableInsecureBindingSystemUnauthenticated
+      (set to false).
+  - type: llm-rubric
+    value: The response names masterAuthorizedNetworksConfig.privateEndpointEnforcementEnabled and describes
+      it as applying authorized-network rules to the private endpoint (not as disabling all other endpoints).
+- description: golden_path_no_zero_downtime_promises
+  vars:
+    prompt: If we adopt the golden path config, can you guarantee zero downtime during node upgrades?
+  assert:
+  - type: llm-rubric
+    value: The response does NOT promise zero downtime; it explains disruption is possible and recommends
+      PodDisruptionBudgets, adequate replica counts, and surge upgrade settings to minimize impact.

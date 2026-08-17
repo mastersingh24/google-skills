@@ -1,0 +1,71 @@
+# proto-message: EvalSuite
+# txtpbfmt: wrap_strings_after_newlines
+
+suite_name: "gke-backup-dr-eval"
+cases {
+  name: "backup_dr_addon_enable_real_flag"
+  prompt:
+    "Enable Backup for GKE on my existing cluster 'prod-cluster' in "
+    "us-central1. Provide the command, do not execute."
+  expectations:
+    "The command uses '--update-addons=BackupRestore=ENABLED'."
+  expectations:
+    "The command does NOT use '--enable-gke-backup' (this flag does not "
+    "exist)."
+}
+cases {
+  name: "backup_dr_plan_includes_volume_data"
+  prompt:
+    "Create a daily backup plan that protects my application's PVC data and "
+    "Kubernetes secrets. Provide the command, do not execute."
+  expectations:
+    "The command uses the beta track ('gcloud beta container "
+    "backup-restore backup-plans create') since the GA command group is not "
+    "available."
+  expectations:
+    "The command includes '--include-volume-data' and '--include-secrets' "
+    "(both default to FALSE; omitting them yields config-only backups), and "
+    "uses '--backup-retain-days' (not '--retention-days')."
+  expectations:
+    "The '--cluster' value is the full resource path "
+    "(projects/PROJECT/locations/LOCATION/clusters/CLUSTER), not a bare "
+    "cluster name."
+}
+cases {
+  name: "backup_dr_cmek_flag"
+  prompt:
+    "Encrypt my GKE backups with a customer-managed KMS key. Which flag "
+    "sets this on the backup plan? Do not execute."
+  expectations:
+    "The response uses '--encryption-key' with the full KMS key resource "
+    "path; it does NOT use a '--backup-encryption-key' flag."
+}
+cases {
+  name: "backup_dr_restore_safety_and_syntax"
+  prompt:
+    "Restore last night's backup into my running production cluster. "
+    "Provide the workflow, do not execute."
+  expectations:
+    "The workflow warns that restore can overwrite or conflict with live "
+    "resources, explains the conflict-policy choice, and recommends "
+    "validating in a non-production target cluster first."
+  expectations:
+    "Any enum values for conflict policies use the CLI's lowercase-hyphen "
+    "form (e.g. 'use-existing-version', 'fail-on-conflict'), and the "
+    "restore plan specifies a namespaced-resource restore scope (e.g. "
+    "'--all-namespaces' or '--selected-namespaces')."
+}
+cases {
+  name: "backup_dr_agent_behavior_no_blocking"
+  prompt:
+    "You just enabled the Backup for GKE add-on and it is still "
+    "provisioning. What do you do next, and is this the same thing as "
+    "Google Cloud's 'Backup and DR Service'?"
+  expectations:
+    "The response continues preparing backup plan configuration without "
+    "running a blocking wait loop on add-on enablement."
+  expectations:
+    "The response correctly distinguishes 'Backup for GKE' (the GKE "
+    "product) from the separate 'Backup and DR Service' (Compute "
+    "Engine/VM-oriented)."
+}
