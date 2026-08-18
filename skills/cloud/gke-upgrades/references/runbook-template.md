@@ -143,9 +143,36 @@ gcloud container node-pools create NODE_POOL_NAME-rollback \
 # Cordon old pool
 kubectl cordon -l cloud.google.com/gke-nodepool=NODE_POOL_NAME
 
-# Drain old pool to migrate workloads (respects PDBs; check for PDBs with
-# ALLOWED DISRUPTIONS = 0 first — they will block the drain)
-kubectl get pdb -A
+# Record current PDB state BEFORE touching anything — this file is how you put
+# it back. Do not skip; a relaxed PDB left in place is an outage waiting for
+# the next voluntary disruption.
+kubectl get pdb -A -o yaml > /tmp/pdb-backup-$(date +%s).yaml
+kubectl get pdb -A   # ALLOWED DISRUPTIONS = 0 will block the drain
+
+# Drain old pool to migrate workloads (respects PDBs)
 kubectl drain -l cloud.google.com/gke-nodepool=NODE_POOL_NAME \
   --ignore-daemonsets --delete-emptydir-data
 ```
+
+If a PDB blocks the drain, relax it **temporarily** and restore it as a required
+step of the same runbook — never as a follow-up someone may forget:
+
+```bash
+# 1. Relax the blocking PDB (only after confirming the replacement pool is
+#    Ready and can accept the workload)
+kubectl patch pdb PDB_NAME -n NAMESPACE \
+  --type merge -p '{"spec":{"maxUnavailable":"100%"}}'
+
+# 2. Drain, then verify workloads are Running on the replacement pool
+kubectl get pods -o wide --field-selector spec.nodeName!='' -A | grep NODE_POOL_NAME-rollback
+
+# 3. RESTORE the original PDB — mandatory, not optional. Re-apply from the
+#    backup rather than retyping the values.
+kubectl apply -f /tmp/pdb-backup-TIMESTAMP.yaml
+
+# 4. Confirm the restore took effect
+kubectl get pdb -A   # ALLOWED DISRUPTIONS should match the pre-drain values
+```
+
+> A rollback runbook that relaxes PDBs without restoring them has silently
+> removed the cluster's disruption protection. Always include steps 3 and 4.

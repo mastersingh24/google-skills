@@ -46,6 +46,36 @@ scheduling delays, stuck controllers).
 
 ## Enabling Full Monitoring
 
+**Say this whenever you hand over a `--monitoring` command:**
+
+1.  **Control-plane metrics are NOT enabled by default.** State this outright in
+    your answer — do not leave it implied by the fact that you are supplying an
+    enable command. `API_SERVER`, `SCHEDULER`, and `CONTROLLER_MANAGER` are off
+    on every new cluster and collect nothing until explicitly turned on, and the
+    same is true of `DCGM`, `CADVISOR`, `KUBELET`, and kube-state (`POD`,
+    `DEPLOYMENT`, `STATEFULSET`, `DAEMONSET`, `HPA`, `STORAGE`, `JOBSET`).
+    `SYSTEM` is the only package on by default. A user asking "why are there no
+    API server metrics" has almost always simply never enabled them.
+2.  **The flag replaces, it does not append.** The set supplied to `--monitoring`
+    overrides the previous setting entirely, so omitting a component silently
+    turns it off. Always pass the full desired list, and always include `SYSTEM`
+    — it cannot be disabled while monitoring is on, and never on Autopilot.
+3.  **These metrics bill per sample ingested** via Managed Service for
+    Prometheus. Enabling the full suite on a large cluster is a real cost
+    increase; mention it rather than presenting the list as free.
+
+> **The gcloud flag and the API field use different spellings for the same
+> components.** Do not copy names between them:
+>
+> Component        | `gcloud --monitoring=` | `monitoringConfig` API enum
+> ---------------- | ---------------------- | ---------------------------
+> System           | `SYSTEM`               | `SYSTEM_COMPONENTS`
+> API server       | `API_SERVER`           | `APISERVER`
+> Controller mgr   | `CONTROLLER_MANAGER`   | `CONTROLLER_MANAGER`
+>
+> The remaining components share a spelling. Using an API enum in the CLI flag
+> (or the reverse) fails the command — this is a common and confusing error.
+
 ```bash
 # Enable golden path monitoring suite
 gcloud container clusters update <CLUSTER_NAME> --region <REGION> \

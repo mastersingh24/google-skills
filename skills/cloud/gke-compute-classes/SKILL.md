@@ -145,6 +145,31 @@ not block the user's initial request.** If asked for YAML/recommendations:
 
 ## Commonly Missed (cite directly, don't wait to open a reference)
 
+-   **Local SSD is a property of the machine *type*, not the family.** A family
+    "supporting" Local SSD means it publishes `-lssd` shapes; the plain shape has
+    no Local SSD and none can be attached later — Local SSD cannot be added to an
+    instance after creation. So a ComputeClass targeting Local SSD must name an
+    `-lssd` machine type, not just the family. Check before recommending:
+
+    Family | CPU                             | Local SSD
+    ------ | ------------------------------- | ---------
+    `N4`   | Intel Emerald Rapids             | **No** — no `-lssd` shapes exist
+    `C4`   | Intel Granite/Emerald Rapids     | **Yes** — `c4-standard-*-lssd`, `c4-highmem-*-lssd` (375 GiB disks, up to 18 TiB)
+    `C4D`  | **AMD** Turin                    | **Yes** — `c4d-standard-*-lssd`, `c4d-highmem-*-lssd` (375 GiB disks, up to 12 TiB)
+    `C4A`  | Arm (Google Axion)               | Yes — `c4a-standard-*-lssd`
+    `Z3`   | Intel, storage-optimized         | Yes — highest Local SSD density
+    `E2`   | Mixed                            | No
+
+    C4/C4D/C4A use Titanium SSD. Do not tell a user that C4 or C4D lack Local
+    SSD — they have it, and N4 is the general-purpose family that does not.
+    Note C4 is Intel and C4D is AMD: the D suffix is the vendor difference, and
+    it matters for workloads with an ISA or licensing preference.
+
+    For a Local-SSD-dependent workload (Kafka, Redis, scratch-heavy ETL), a
+    priority list falling back from an `-lssd` shape to a non-`lssd` shape
+    silently drops the disk. Fall back across *zones and `-lssd` families*
+    instead, and say so.
+
 -   **Large-shape obtainability:** Machine shapes **>32 vCPU** are scarcer than
     smaller ones (thinner capacity pools, more `out.of.resources` stockouts). A
     ComputeClass pinned to large machines **only** risks `Pending`. Add

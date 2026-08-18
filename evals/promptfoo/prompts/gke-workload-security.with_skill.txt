@@ -128,9 +128,20 @@ gcloud container clusters update <cluster-name> \
 > [!WARNING] Step 2 **recreates all node pools**, which is disruptive to
 > running workloads. Plan for a maintenance window.
 
-> [!NOTE] If your cluster uses Dataplane V2 (`--enable-dataplane-v2`), Network
-> Policy enforcement is built-in and **neither step is required** (and they may
-> fail). NetworkPolicy objects are enforced natively by Dataplane V2.
+**Whenever you describe these two steps, state the Dataplane V2 exception in the
+same answer** — otherwise you send a Dataplane V2 user through a node-pool
+recreation they do not need. The two steps above apply *only* to Calico-based
+(non-Dataplane V2) clusters. On Dataplane V2 clusters (`--enable-dataplane-v2`,
+and always on Autopilot) Network Policy enforcement is built into the dataplane:
+**neither step is required, and both may fail.** NetworkPolicy objects are
+enforced natively. Check first:
+
+```bash
+gcloud container clusters describe <cluster-name> --region <region> \
+    --format='value(networkConfig.datapathProvider)'
+# ADVANCED_DATAPATH        -> Dataplane V2: skip both steps, just apply NetworkPolicy
+# LEGACY_DATAPATH / empty  -> Calico: run both steps above
+```
 
 **Apply Default Deny Policy:** Isolate namespaces by denying all ingress and
 egress traffic by default.
