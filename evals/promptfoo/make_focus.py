@@ -94,9 +94,19 @@ def main():
                     help="comma-separated subset of HARM,DEAD-FAIL,PARTIAL,weak-LIFT,"
                     "thin-data. Default: all ambiguous. Use HARM,DEAD-FAIL,PARTIAL to "
                     "spend repetitions only where the skill may be failing to help.")
+    ap.add_argument("--cases", default="",
+                    help="comma-separated suite/case-name pairs to rerun, bypassing "
+                    "classification entirely. Use this to re-confirm specific cases after "
+                    "a skill edit: the n=1 tags describe the OLD corpus and will not match "
+                    "the set you actually care about.")
     args = ap.parse_args()
 
     ambiguous, settled = classify(Path(args.results))
+    if args.cases:
+        picked = [p.strip().split("/", 1) for p in args.cases.split(",") if p.strip()]
+        ambiguous = [(s, c, "explicit") for s, c in picked]
+        print(f"--cases: rerunning {len(ambiguous)} explicitly named cases "
+              "(classification bypassed)")
     keep = {t.strip() for t in args.tags.split(",") if t.strip()}
     if keep:
         dropped = [a for a in ambiguous if a[2] not in keep]
@@ -110,6 +120,17 @@ def main():
 
     (HERE / "configs_focus").mkdir(exist_ok=True)
     (HERE / "tests_focus").mkdir(exist_ok=True)
+
+    # run_focus.sh globs these directories, so a stale config from an earlier
+    # selection would be silently re-run as if it were part of this one. Clear
+    # first: the selection you just made is the selection that runs.
+    stale = 0
+    for old in (*(HERE / "configs_focus").glob("*.yaml"),
+                *(HERE / "tests_focus").glob("*.tests.yaml")):
+        old.unlink()
+        stale += 1
+    if stale:
+        print(f"cleared {stale} stale focus files from a previous selection")
 
     written = 0
     for suite_path in sorted(cv.SUITES_DIR.glob("*-eval.textproto")):

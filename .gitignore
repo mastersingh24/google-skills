@@ -82,3 +82,9 @@ yarn-error.log*
 # Eval harness outputs (regenerate with convert_textproto.py / run_all.sh)
 evals/promptfoo/results/
 evals/promptfoo/results_*/
+
+# Focus configs are a per-run selection derived from results/, which is itself
+# ignored — they are rewritten by every make_focus.py invocation and versioning
+# them just produces churn. Regenerate with make_focus.py.
+evals/promptfoo/configs_focus/
+evals/promptfoo/tests_focus/

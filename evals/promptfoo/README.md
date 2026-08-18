@@ -27,8 +27,13 @@ configs/<skill>.yaml     # one promptfoo config per skill
 tests/<skill>.tests.yaml
 prompts/bare.txt                 # {{prompt}} only
 prompts/<skill>.with_skill.txt   # SKILL.md + references/ injected, then {{prompt}}
+configs_focus/, tests_focus/     # per-run focus selection (gitignored)
 results/                 # JSON output per suite (gitignored)
 ```
+
+`configs_focus/` and `tests_focus/` are a selection derived from whatever is in `results/` at
+the time you run `make_focus.py`. They are rewritten on every invocation and describe one
+run, not the repo, so they are gitignored — regenerate rather than expecting them present.
 
 `configs/`, `tests/`, and `prompts/` are **generated**. Skill content is snapshotted into
 `prompts/*.with_skill.txt` at generation time, so `convert_textproto.py` must be rerun after
