@@ -90,9 +90,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=str(HERE / "results"))
     ap.add_argument("--repeat", type=int, default=8)
+    ap.add_argument("--tags", default="",
+                    help="comma-separated subset of HARM,DEAD-FAIL,PARTIAL,weak-LIFT,"
+                    "thin-data. Default: all ambiguous. Use HARM,DEAD-FAIL,PARTIAL to "
+                    "spend repetitions only where the skill may be failing to help.")
     args = ap.parse_args()
 
     ambiguous, settled = classify(Path(args.results))
+    keep = {t.strip() for t in args.tags.split(",") if t.strip()}
+    if keep:
+        dropped = [a for a in ambiguous if a[2] not in keep]
+        ambiguous = [a for a in ambiguous if a[2] in keep]
+        print(f"--tags {','.join(sorted(keep))}: keeping {len(ambiguous)} cases, "
+              f"SKIPPING {len(dropped)} ambiguous cases "
+              f"({', '.join(f'{t}={n}' for t, n in collections.Counter(d[2] for d in dropped).most_common())})")
     want = collections.defaultdict(set)
     for suite, desc, _ in ambiguous:
         want[suite].add(desc)
