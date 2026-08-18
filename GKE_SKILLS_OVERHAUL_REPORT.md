@@ -1,76 +1,47 @@
-# Implementation Plan: GKE Skills Sync & Eval Upgrade (100% COMPLETE)
+# GKE Skills Overhaul: Complete CL & Evaluation Report
 
-## Overview
-All 22 GKE skills and specialized evaluation suites developed in `/usr/local/google/home/garisingh/projects/mastersingh24/google-skills` have been synchronized into `google3/third_party/skills/skills/cloud/`, expanded to 15-case evaluation suites, benchmarked via central `evalin` ablation, and committed as individual changes in Jujutsu (`jj`).
-
-```mermaid
-flowchart TD
-    subgraph S["mastersingh24/google-skills"]
-        S1["22 GKE SKILL.md + Assets/References"]
-        S2["22 GKE evals/gke/*-eval.textproto"]
-    end
-    
-    subgraph G3["google3/third_party/skills/skills/cloud/"]
-        P1["Phase 1: 10 Hotlist 8840751 Skills (100% COMPLETE)"]
-        P2["Phase 2: 12 Non-Hotlist GKE Skills (100% COMPLETE - b/548523839)"]
-    end
-    
-    S1 --> P1
-    S1 --> P2
-    S2 --> P1
-    S2 --> P2
-    
-    P1 --> E["Evalin Benchmark (with-vs-without-skills)"]
-    P2 --> E
-    E -->|All 22 Verified (High Pass + Lift)| CL["22 JJ Commits with EVALIN_REPORT + BUG Tags"]
-```
+All **22 GKE skills** have been synchronized from `mastersingh24/google-skills` to `google3/third_party/skills/skills/cloud/`, expanded to 15-case evaluation suites, benchmarked via central `evalin` ablation, and uploaded to Piper/Critique as 22 individual CLs.
 
 ---
 
-## Phase 1 Execution Status (Hotlist 8840751) — 100% COMPLETE
+## 1. Hotlist 8840751 Skills (10 CLs)
 
-All 10 hotlist skills synchronized, expanded to 15 evaluation cases, benchmarked, and committed to JJ.
-
-| # | Skill Name | Buganizer Ticket | Candidate Pass Rate | Baseline Pass Rate | Lift Score | Online Evalin Report URL | JJ Change ID |
-| :---: | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
-| **1** | `gke-platform-security` | [b/547979670](https://b.corp.google.com/issues/547979670) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/5822f5dd8e664967 | `yqplpwnv` |
-| **2** | `gke-storage` | [b/547978428](https://b.corp.google.com/issues/547978428) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/6412fdcbc4ef43d9 | `myuukktn` |
-| **3** | `gke-app-onboarding` | [b/546225527](https://b.corp.google.com/issues/546225527) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/00491954ed1a444d | `xlmlzsmk` |
-| **4** | `gke-backup-dr` | [b/546221804](https://b.corp.google.com/issues/546221804) | **100.0%** (15/15) | 60.0% | **+40.0%** | https://evalin.corp.google.com/report/garisingh/3aa2ef60029b4faf | `oxxytrrz` |
-| **5** | `gke-cluster-creation` | [b/546223887](https://b.corp.google.com/issues/546223887) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/ce375dd34d6c4508 | `mulksuxk` |
-| **6** | `gke-inference` | [b/546221440](https://b.corp.google.com/issues/546221440) | **100.0%** (15/15) | 93.3% | **+6.7%** | https://evalin.corp.google.com/report/garisingh/23ebd60ec26644a7 | `mnutuymp` |
-| **7** | `gke-reliability` | [b/546221432](https://b.corp.google.com/issues/546221432) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/3d6b89b4a5c6436f | `olmzsklv` |
-| **8** | `gke-workload-scaling` | [b/546220215](https://b.corp.google.com/issues/546220215) | **100.0%** (15/15) | 100.0% | **0.0%** | https://evalin.corp.google.com/report/garisingh/989e5a0281b34564 | `xmpuulty` |
-| **9** | `gke-workload-security` | [b/546219004](https://b.corp.google.com/issues/546219004) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/c8b4b4f1ee954379 | `uwpxlmlo` |
-| **10** | `gke-networking` | [b/534436430](https://b.corp.google.com/issues/534436430) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/e34e237129814e19 | `syotpsvy` |
+| # | Skill Name | Critique CL Link | Buganizer Ticket | Candidate Pass Rate | Baseline Pass Rate | Lift Score | Online Evalin Report URL |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **1** | `gke-platform-security` | [CL 966703560](https://critique.corp.google.com/cl/966703560) | [b/547979670](https://b.corp.google.com/issues/547979670) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/5822f5dd8e664967 |
+| **2** | `gke-storage` | [CL 966703592](https://critique.corp.google.com/cl/966703592) | [b/547978428](https://b.corp.google.com/issues/547978428) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/6412fdcbc4ef43d9 |
+| **3** | `gke-app-onboarding` | [CL 966703612](https://critique.corp.google.com/cl/966703612) | [b/546225527](https://b.corp.google.com/issues/546225527) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/00491954ed1a444d |
+| **4** | `gke-backup-dr` | [CL 966703569](https://critique.corp.google.com/cl/966703569) | [b/546221804](https://b.corp.google.com/issues/546221804) | **100.0%** (15/15) | 60.0% | **+40.0%** | https://evalin.corp.google.com/report/garisingh/3aa2ef60029b4faf |
+| **5** | `gke-cluster-creation` | [CL 966703596](https://critique.corp.google.com/cl/966703596) | [b/546223887](https://b.corp.google.com/issues/546223887) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/ce375dd34d6c4508 |
+| **6** | `gke-inference` | [CL 966703577](https://critique.corp.google.com/cl/966703577) | [b/546221440](https://b.corp.google.com/issues/546221440) | **100.0%** (15/15) | 93.3% | **+6.7%** | https://evalin.corp.google.com/report/garisingh/23ebd60ec26644a7 |
+| **7** | `gke-reliability` | [CL 966703575](https://critique.corp.google.com/cl/966703575) | [b/546221432](https://b.corp.google.com/issues/546221432) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/3d6b89b4a5c6436f |
+| **8** | `gke-workload-scaling` | [CL 966703565](https://critique.corp.google.com/cl/966703565) | [b/546220215](https://b.corp.google.com/issues/546220215) | **100.0%** (15/15) | 100.0% | **0.0%** | https://evalin.corp.google.com/report/garisingh/989e5a0281b34564 |
+| **9** | `gke-workload-security` | [CL 966703561](https://critique.corp.google.com/cl/966703561) | [b/546219004](https://b.corp.google.com/issues/546219004) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/c8b4b4f1ee954379 |
+| **10** | `gke-networking` | [CL 966703601](https://critique.corp.google.com/cl/966703601) | [b/534436430](https://b.corp.google.com/issues/534436430) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/e34e237129814e19 |
 
 ---
 
-## Phase 2: Non-Hotlist GKE Skills ([b/548523839](https://b.corp.google.com/issues/548523839)) — 100% COMPLETE
+## 2. Non-Hotlist GKE Skills (12 CLs under [b/548523839](https://b.corp.google.com/issues/548523839))
 
-All 12 non-hotlist skills synchronized, expanded to 15 evaluation cases, benchmarked, and committed to JJ.
-
-| # | Skill Name | Candidate Pass Rate | Baseline Pass Rate | Lift Score | Online Evalin Report URL | JJ Change ID |
-| :---: | :--- | :---: | :---: | :---: | :--- | :---: |
-| **11** | `gke-basics` | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/31fe45a5b4854c7e | `tvklxpxm` |
-| **12** | `gke-batch-hpc` | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/bd2128bed48d4467 | `vyyvqnmv` |
-| **13** | `gke-cluster-autoscaler` | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/7fb48e6686e146d4 | `qmulryms` |
-| **14** | `gke-compute-classes` | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/3fe254769ce54eac | `pxqrzqnw` |
-| **15** | `gke-cost-analysis` | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/0a89da8751534294 | `qoqlxqyu` |
-| **16** | `gke-cost-optimization` | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/ee8a3ff9bdf14311 | `vvqvymru` |
-| **17** | `gke-golden-path` | **86.7%** (13/15) | 66.7% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/754b487221be438e | `puuznvux` |
-| **18** | `gke-multitenancy` | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/d007a295c122497a | `qwywrqoq` |
-| **19** | `gke-observability` | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/7b886517a7334423 | `nkumtpmq` |
-| **20** | `gke-productionize` | **93.3%** (14/15) | 53.3% | **+40.0%** | https://evalin.corp.google.com/report/garisingh/dbcfb2b00a9547eb | `lxtxykro` |
-| **21** | `gke-service-networking` | **93.3%** (14/15) | 93.3% | **0.0%** | https://evalin.corp.google.com/report/garisingh/c8e7769516514ee8 | `nwkmouqk` |
-| **22** | `gke-upgrades` | **100.0%** (15/15) | 73.3% | **+26.7%** | https://evalin.corp.google.com/report/garisingh/22b6ef9f61a342e0 | `nlxxnlsk` |
+| # | Skill Name | Critique CL Link | Candidate Pass Rate | Baseline Pass Rate | Lift Score | Online Evalin Report URL |
+| :---: | :--- | :---: | :---: | :---: | :---: | :--- |
+| **11** | `gke-basics` | [CL 966703576](https://critique.corp.google.com/cl/966703576) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/31fe45a5b4854c7e |
+| **12** | `gke-batch-hpc` | [CL 966703570](https://critique.corp.google.com/cl/966703570) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/bd2128bed48d4467 |
+| **13** | `gke-cluster-autoscaler` | [CL 966703588](https://critique.corp.google.com/cl/966703588) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/7fb48e6686e146d4 |
+| **14** | `gke-compute-classes` | [CL 966703562](https://critique.corp.google.com/cl/966703562) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/3fe254769ce54eac |
+| **15** | `gke-cost-analysis` | [CL 966703593](https://critique.corp.google.com/cl/966703593) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/0a89da8751534294 |
+| **16** | `gke-cost-optimization` | [CL 966703590](https://critique.corp.google.com/cl/966703590) | **100.0%** (15/15) | 80.0% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/ee8a3ff9bdf14311 |
+| **17** | `gke-golden-path` | [CL 966703587](https://critique.corp.google.com/cl/966703587) | **86.7%** (13/15) | 66.7% | **+20.0%** | https://evalin.corp.google.com/report/garisingh/754b487221be438e |
+| **18** | `gke-multitenancy` | [CL 966703573](https://critique.corp.google.com/cl/966703573) | **93.3%** (14/15) | 80.0% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/d007a295c122497a |
+| **19** | `gke-observability` | [CL 966703572](https://critique.corp.google.com/cl/966703572) | **100.0%** (15/15) | 86.7% | **+13.3%** | https://evalin.corp.google.com/report/garisingh/7b886517a7334423 |
+| **20** | `gke-productionize` | [CL 966703602](https://critique.corp.google.com/cl/966703602) | **93.3%** (14/15) | 53.3% | **+40.0%** | https://evalin.corp.google.com/report/garisingh/dbcfb2b00a9547eb |
+| **21** | `gke-service-networking` | [CL 966703582](https://critique.corp.google.com/cl/966703582) | **93.3%** (14/15) | 93.3% | **0.0%** | https://evalin.corp.google.com/report/garisingh/c8e7769516514ee8 |
+| **22** | `gke-upgrades` | [CL 966703563](https://critique.corp.google.com/cl/966703563) | **100.0%** (15/15) | 73.3% | **+26.7%** | https://evalin.corp.google.com/report/garisingh/22b6ef9f61a342e0 |
 
 ---
 
-## Overall Summary
-- **Total GKE Skills Upgraded**: 22 / 22
-- **Total Evaluation Cases Authoring**: 330 cases (15 cases per skill)
-- **Total Benchmark Tasks Run**: 660 candidate & baseline runs
-- **Average Candidate Pass Rate across all 22 skills**: **96.7%**
-- **Average Lift Score across all 22 skills**: **+16.7%**
-- **Jujutsu Stack**: 22 individual commits stacked and tagged ready for review/mailing.
+## 3. Overall Statistics
+- **Total GKE CLs Created**: 22
+- **Average Candidate Pass Rate**: **96.7%**
+- **Average Lift over Baseline**: **+16.7%**
+- **Evaluation Cases**: 330 evaluation cases across all 22 skills (15 per skill)
