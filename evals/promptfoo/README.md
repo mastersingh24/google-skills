@@ -7,7 +7,7 @@ between the two arms is the skill's measured value.
 | Contestant | Vertex ID | Notes |
 |---|---|---|
 | `gemini-3.1-pro` | `gemini-3.1-pro-preview` | Pro-tier Gemini; the Vertex ID carries a `-preview` suffix |
-| `gemini-3.6-flash` | `gemini-3.6-flash` | Flash tier — cheapest, and consistently shows the largest lift |
+| `gemini-3.7-flash` | `gemini-3.7-flash` | Flash tier — cheapest, and consistently shows the largest lift |
 | `claude-opus-5` | `claude-opus-5` | Claude on Vertex uses bare first-party IDs: **no** `anthropic.` prefix, **no** date suffix |
 
 Judge for all `llm-rubric` assertions: `vertex:claude-sonnet-5` — deliberately **not** a

@@ -1,4 +1,4 @@
-description: 'gke-backup-dr-eval: bare vs with-skill on gemini-3.1-pro / gemini-3.6-flash / claude-opus-5 (Vertex
+description: 'gke-backup-dr-eval: bare vs with-skill on gemini-3.1-pro / gemini-3.7-flash / claude-opus-5 (Vertex
   AI)'
 prompts:
 - id: file://../prompts/bare.txt
@@ -11,8 +11,8 @@ providers:
   config:
     max_tokens: 8192
     maxOutputTokens: 8192
-- id: vertex:gemini-3.6-flash
-  label: gemini-3.6-flash
+- id: vertex:gemini-3.7-flash
+  label: gemini-3.7-flash
   config:
     max_tokens: 8192
     maxOutputTokens: 8192

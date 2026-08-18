@@ -39,9 +39,15 @@ SKILLS_DIR = REPO_ROOT / "skills" / "cloud"
 # no date suffixes). Gemini 3.1 Pro's Vertex ID carries a -preview suffix.
 CONTESTANTS = [
     ("gemini-3.1-pro", "vertex:gemini-3.1-pro-preview"),
-    ("gemini-3.6-flash", "vertex:gemini-3.6-flash"),
+    ("gemini-3.7-flash", "vertex:gemini-3.7-flash"),
     ("claude-opus-5", "vertex:claude-opus-5"),
 ]
+# The Flash column moved 3.6 -> 3.7 on 2026-08-18. Flash is the weakest contestant
+# and therefore where the skills show the most lift, so measuring it against a
+# superseded model overstates their value. Swap rather than add a fourth column:
+# a fourth makes it 880 cells and still doesn't answer whether 3.6 was stale.
+# Note `gemini-3.7-flash-preview` and `gemini-3.6-pro` both 404 — use bare IDs.
+#
 # claude-fable-5 was a contestant until 2026-08-14, when access was lost. Opus
 # covers the frontier-Claude column now. Its per-base-model quota in this project
 # was also intermittently exhausted (429, not 403) — 23 of 240 Fable cells, and
