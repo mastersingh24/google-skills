@@ -110,16 +110,45 @@ directly, rather than targeting nodes. This improves latency and distribution.
 
 **Prerequisites**: Cluster must be VPC-native.
 
-**How it works**:
+**How it works**: the `cloud.google.com/neg` annotation on a Service triggers
+creation of a NEG that mirrors the Pod IPs. GKE often adds it for you — but not
+always, and knowing which case you are in is the whole point.
 
--   For GKE Ingress and Gateway API, container-native load balancing is enabled
-    by default via Network Endpoint Groups (NEGs).
--   To verify or explicitly enable it for a Service, use the annotation:
+```yaml
+# In your Kubernetes Service manifest metadata.annotations:
+cloud.google.com/neg: '{"ingress": true}'
+```
 
-    ```yaml
-    # In your Kubernetes Service manifest metadata.annotations:
-    cloud.google.com/neg: '{"ingress": true}'
-    ```
+**When the annotation is automatic** (do not add it by hand):
+
+-   **Internal Ingress** — container-native load balancing is *always* used, not
+    optional. Internal Ingress always uses `GCE_VM_IP_PORT` NEGs and requires a
+    VPC-native cluster.
+-   **External Ingress**, but only when all four hold: the cluster is VPC-native,
+    is not on Shared VPC, does not use GKE Network Policy, and has the
+    `HttpLoadBalancing` add-on enabled (on by default — do not disable it). GKE
+    then annotates Services automatically.
+
+**When you must add it explicitly**:
+
+-   **Standalone NEGs** — you manage the load balancer yourself instead of
+    letting Ingress own it. Required if the LB must be configured outside GKE,
+    since Ingress overwrites managed load balancer settings on sync or upgrade.
+    You become responsible for every part of the load balancer.
+-   **Any external-Ingress cluster failing one of the four conditions above** —
+    Shared VPC, GKE Network Policy, or non-VPC-native. Enable per Service.
+-   **Legacy configurations** — some older external Ingress objects created on
+    VPC-native clusters still use instance group backends.
+
+**Not supported / no NEG fallback**:
+
+-   Windows Server node pools.
+-   Routes-based (non-VPC-native) clusters with external Ingress — the Ingress
+    controller falls back to unmanaged instance groups spanning all nodes.
+
+> **Scale consequence**: without NEGs a cluster is capped at 1,000 nodes, and
+> non-NEG Services behind Ingress stop functioning correctly beyond that. With
+> NEGs there is no GKE node limit.
 
 ### 6. Configure Private Service Connect (PSC)
 

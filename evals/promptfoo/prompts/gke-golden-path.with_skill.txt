@@ -106,10 +106,47 @@ Release channel + maintenance windows    | `REGULAR` channel with a recurring ma
 -   For Day-0 decisions, always ask clarifying questions before proceeding.
 -   For Day-1 features, propose golden path defaults with trade-offs and let the
     customer confirm.
--   Do not promise zero downtime; advise PDBs, health probes, replicas, and
-    staged upgrades.
+-   Do not promise zero downtime — see Upgrade Disruption below for what to
+    advise instead.
 -   When auditing existing clusters, compare against golden path and report
     deviations with severity and remediation.
+
+## Upgrade Disruption
+
+**Never promise zero downtime for node upgrades, on any configuration.** Node
+upgrades cordon and drain nodes, which evicts Pods. Draining honors
+PodDisruptionBudgets and `terminationGracePeriodSeconds` for **up to one hour**,
+after which GKE forcefully evicts the remaining Pods so the upgrade can proceed.
+A PDB narrows the window; it cannot veto the upgrade. Say so plainly rather than
+implying the disruption can be eliminated.
+
+What to recommend, all four — not a subset:
+
+-   **PodDisruptionBudgets** with `minAvailable` set so eviction cannot take the
+    last healthy replica. A PDB that can never be satisfied stalls the drain for
+    an hour and then loses anyway.
+-   **At least 2 replicas**, spread across zones with topology spread
+    constraints. A single-replica Deployment has downtime by definition.
+-   **Readiness probes** that reflect real serving health, so traffic drains
+    before the Pod dies.
+-   **Surge upgrade settings** on the node pool. Surge is the default strategy;
+    the default is `maxSurge=1`, `maxUnavailable=0` — one extra node is created
+    and made ready before an old one is drained.
+
+    Setting          | Controls                                            | Default
+    ---------------- | --------------------------------------------------- | -------
+    `maxSurge`       | Additional nodes added per zone during the upgrade  | `1`
+    `maxUnavailable` | Nodes simultaneously unavailable per zone           | `0`
+
+    Nodes upgraded at once is the **sum** of the two, capped at 20 (Autopilot)
+    and 100 (Standard). Multi-zone node pools upgrade one zone at a time. Raising
+    `maxUnavailable` trades availability for speed; raising `maxSurge` trades
+    cost for availability.
+
+> **Caveat**: `externalTrafficPolicy: Local` does not work with parallel node
+> drains, so it constrains aggressive surge configurations.
+
+For rollback procedures and maintenance windows, see the `gke-upgrades` skill.
 
 ## Golden Path Config
 

@@ -47,6 +47,27 @@ The golden path creates a private cluster. Users access it via:
 3.  **Authorized networks**: Add specific CIDRs to
     `masterAuthorizedNetworksConfig` for IP-based access control.
 
+> **The DNS endpoint and the IP endpoints are governed by different mechanisms
+> — do not conflate them.** Authorized networks are an IP-address firewall and
+> apply *only* to the IP-based endpoints. They do **not** restrict the DNS
+> endpoint.
+>
+> Access to the DNS endpoint is controlled by:
+>
+> -   **IAM** — the `container.clusters.connect` permission, granted by
+>     `roles/container.developer` or `roles/container.viewer`. This is the
+>     primary access control; say so when explaining who can reach the control
+>     plane.
+> -   **VPC Service Controls** — the network-origin layer that takes the place
+>     of authorized networks here. Add `container.googleapis.com` and
+>     `kubernetesmetadata.googleapis.com` to the perimeter's restricted
+>     services. (This applies to all GKE API operations, not just this cluster.)
+>
+> The DNS name resolves via public Google Cloud APIs, so clients without
+> internet access reach it through Private Google Access, Cloud NAT, or Private
+> Service Connect. Prefer IAM credentials over the optional
+> `--enable-k8s-tokens-via-dns` / `--enable-k8s-certs-via-dns` paths.
+
 ```bash
 # Access private cluster via DNS endpoint (golden path default)
 gcloud container clusters get-credentials {cluster_name} \
@@ -75,8 +96,14 @@ gcloud container clusters create-auto {cluster_name} \
   --quiet
 ```
 
-> **Day-0 Warning**: VPC, subnet, and IP ranges cannot be changed after cluster
-> creation.
+> **Day-0 Warning**: The VPC, the node subnet, and the pod/service secondary IP
+> ranges **cannot be changed after cluster creation** — correcting them means
+> rebuilding the cluster and migrating every workload.
+>
+> **Confirm all of them explicitly with the user before creating the cluster.**
+> Do not infer them from context or silently apply defaults. State each chosen
+> value, state that it is irreversible, and get agreement first. This is the one
+> place in GKE networking where being slow is cheaper than being wrong.
 
 ## VPC-Native Mode
 

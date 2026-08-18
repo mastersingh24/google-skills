@@ -140,6 +140,20 @@ For steady-state workloads with predictable baseline usage, purchase 1-year or
 -   Applied automatically to matching usage across the region.
 -   Purchase via Google Cloud Console > Billing > Committed use discounts.
 
+**Size the commitment to the steady-state baseline only.** A commitment bills for
+the full term whether or not you use it, so over-committing to peak usage
+converts a discount into waste. Measure the floor of actual usage over a
+representative period, commit to that, and cover everything above it with the
+elastic options already in this skill:
+
+-   **Baseline** (always running) → resource-based CUDs.
+-   **Variable / bursty** → autoscaling on on-demand capacity.
+-   **Interruption-tolerant** (batch, CI, stateless workers) → Spot VMs, which
+    stack with autoscaling and need no commitment.
+
+When recommending CUDs, state the split explicitly rather than implying the whole
+footprint should be committed.
+
 ### 7. Cluster Management & Multi-Tenancy
 
 -   **Idle dev clusters**: GKE has no stop/start operation, and the cluster
